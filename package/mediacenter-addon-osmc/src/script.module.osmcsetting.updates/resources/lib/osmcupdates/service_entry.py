@@ -900,8 +900,6 @@ class Main(object):
         except:
             pass
 
-        # the downloaded packages were cleaned up by apt_cache_action.py, as root
-
         if self.check_if_reboot_required():
             # the files flagging that an installed package needs a reboot are present
 
