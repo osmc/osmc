@@ -273,6 +273,9 @@ class Main(object):
             log('New Skin: %s' % self.skin_dir)
 
             try:
+                # UbiquiFonts finds the skin's Font.xml once, so start again for the
+                # new skin
+                self.fonts = osmc_ubiquifonts.UbiquiFonts(ADDON_ID, ADDON, self.window)
                 resp = self.fonts.import_osmc_fonts()
 
                 log('Ubiquifonts result: %s' % resp)
