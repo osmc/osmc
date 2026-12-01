@@ -7,9 +7,10 @@
 # a oneshot, 'systemctl start' returns when the helper exits, and fails if it
 # does; 'journalctl -u osmc-hostname@<instance>' has the reason.
 #
-# systemd-hostnamed writes /etc/hostname, so this unit needs no write access.
-# It runs as root with no capabilities; hostnamed accepts that because polkit
-# always authorises uid 0.
+# systemd-hostnamed writes /etc/hostname, so this unit needs no write access
+# for that. It runs as root with no capabilities; hostnamed accepts that because
+# polkit always authorises uid 0. The helper writes /etc/hosts itself, as its
+# owner, so that is the one path it may write.
 
 [Unit]
 Description=Set the hostname to %I
@@ -19,6 +20,7 @@ Type=oneshot
 ExecStart=/usr/lib/osmc/osmc-hostname %i
 
 ProtectSystem=strict
+ReadWritePaths=/etc/hosts
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

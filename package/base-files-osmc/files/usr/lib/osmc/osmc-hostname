@@ -5,7 +5,7 @@
 #
 # systemd-hostnamed does the work: it writes /etc/hostname and, because the
 # static hostname takes precedence, sets the running hostname as well. This
-# script only asks it, so the unit needs no write access of its own.
+# script asks it, then renames the device in /etc/hosts.
 
 set -eu
 export LC_ALL=C
@@ -29,8 +29,25 @@ case "$name" in
 esac
 [ "${#name}" -le 63 ] || fail "hostname longer than 63 characters: '$name'"
 
+old=$(cat /etc/hostname 2>/dev/null || :)
+
 # set-hostname is still accepted by trixie's hostnamectl, where 'hostname'
 # replaces it
 hostnamectl set-hostname --static -- "$name"
+
+# nss-myhostname resolves the new name whatever /etc/hosts says, but the image
+# maps the old name to 127.0.1.1 and ::1 there, so it would still resolve to
+# this device. Rename it on those lines only. The unit leaves /etc read-only
+# apart from this file, so build the new copy in the private /tmp and copy it
+# over in place.
+if [ "$old" != "$name" ]; then
+	awk -v old="$old" -v new="$name" '
+		$1 == "127.0.1.1" || $1 == "::1" {
+			for (i = 2; i <= NF; i++) if ($i == old) $i = new
+		}
+		{ print }
+	' /etc/hosts > /tmp/hosts
+	cmp -s /tmp/hosts /etc/hosts || cat /tmp/hosts > /etc/hosts
+fi
 
 echo "osmc-hostname: hostname is $name"
