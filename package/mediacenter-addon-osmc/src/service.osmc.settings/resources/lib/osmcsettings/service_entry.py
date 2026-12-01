@@ -323,7 +323,11 @@ class Main(object):
             vendor = self.check_vendor()
             log("Vendor is %s" % vendor)
 
-            osmc_walkthru.open_gui(ADDON, networking_instance=network_module['class_instance'])
+            # Kodi closes the walkthrough when it exits, so a reboot part way through
+            # returns here too. Leave it unmarked then, so that it runs again.
+            if not osmc_walkthru.open_gui(ADDON, networking_instance=network_module['class_instance']):
+                log('The walkthrough was closed before it finished')
+                return
 
             try:
                 with open(WALKTHROUGH_COMPLETED, 'w', encoding='utf-8') as _:

@@ -172,6 +172,8 @@ def close_walkthru_on_error(func):
             log(traceback.format_exc(), xbmc.LOGERROR)
             log('=' * 40, xbmc.LOGERROR)
 
+            # counts as finished, so that a broken walkthrough is not shown at every start
+            parent.finished = True
             parent.close()
 
     return wrapper
@@ -264,6 +266,10 @@ class WalkthruGui(xbmcgui.WindowXMLDialog):
         # this attribute is used to determine when the user is allowed to exit the walkthru using
         # the Esc or Back buttons
         self.prevent_escape = True
+
+        # set when the user leaves the walkthrough at its end. Kodi also closes the
+        # window when it exits, and then this stays False.
+        self.finished = False
 
         self.net_call = None
         self.internet_check = False
@@ -463,6 +469,8 @@ class WalkthruGui(xbmcgui.WindowXMLDialog):
 
     @close_walkthru_on_error
     def exit_procedure(self):
+
+        self.finished = True
 
         self.apply_hostname_change()
 
@@ -825,6 +833,8 @@ class WalkthruGui(xbmcgui.WindowXMLDialog):
             return
 
         if action == 10 or action == 92:
+            # only allowed on the last screen
+            self.finished = True
             self.close()
 
     def networking_special_handling(self, next_panel):
@@ -932,7 +942,9 @@ class WalkthruGui(xbmcgui.WindowXMLDialog):
 
 
 def open_gui(addon=None, networking_instance=None, testing=False):
-    xml = "walkthru_720.xml" if \
+    """ Runs the walkthrough. Returns False if it was closed before the end, as Kodi
+        does when it exits, so that it can run again. """
+    xml ="walkthru_720.xml" if \
         xbmcgui.Window(10000).getProperty("SkinHeight") == '720' \
         else "walkthru.xml"
 
@@ -963,7 +975,7 @@ def open_gui(addon=None, networking_instance=None, testing=False):
             gui.doModal()
         except:
             log(traceback.format_exc(), xbmc.LOGERROR)
-            return
+            return True
 
         selected_language = gui.selected_language
         skin_choice = gui.selected_skin
@@ -978,7 +990,7 @@ def open_gui(addon=None, networking_instance=None, testing=False):
 
         if MONITOR.waitForAbort(1):
             log('Exiting GUI')
-            return
+            return gui.finished
 
         log('users language: %s' % selected_language)
         log('lang_rerun: %s' % lang_rerun)
@@ -993,6 +1005,7 @@ def open_gui(addon=None, networking_instance=None, testing=False):
             log('Loading Estuary failed.')
 
     log('Exiting GUI')
+    return gui.finished
 
 
 def is_vero(version=-1):
