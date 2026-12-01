@@ -12,6 +12,7 @@
 
 """
 
+import glob
 import json
 import os
 import socket
@@ -181,8 +182,15 @@ class Main(object):
             self.error_message = 'Failed to identify any Apps'
             return
 
+        # python-apt keeps the packages it downloads: only apt and apt-get honour
+        # APT::Keep-Downloaded-Packages. Delete the ones this install fetched, once it
+        # has worked, but not any that are waiting for an update to be installed.
+        archives = self.downloaded_archives()
+
         # commit install of new packages
         self.commit_action()
+
+        self.delete_archives(self.downloaded_archives() - archives)
 
         if action_dict['removal']:
             # if there were removals then remove the packages that arent needed any more
@@ -204,6 +212,20 @@ class Main(object):
         if any([action_dict['install'], self.removals_not_found]):
             self.error_message += '\nFailed to identify Apps: Installs: %s\nRemovals: %s' % \
                                   (action_dict['install'], self.removals_not_found)
+
+    @staticmethod
+    def downloaded_archives():
+        archive_dir = apt.apt_pkg.config.find_dir('Dir::Cache::archives')
+        return set(glob.glob(os.path.join(archive_dir, '*.deb')))
+
+    @staticmethod
+    def delete_archives(paths):
+        for path in paths:
+            try:
+                os.remove(path)
+            except OSError as e:
+                print('%s %s could not delete %s: %s' %
+                      (datetime.now(), 'apt_cache_action.py', path, e))
 
     @staticmethod
     def parse_argv2(action_string):
