@@ -1,0 +1,201 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: L-S-D <bernhard@theclan.at>
+Date: Sat, 28 Nov 2026 22:29:21 +0100
+Subject: [PATCH] idnode: admin rights for the hardware, satconf and CA client
+ classes
+
+These classes are only used by the admin pages, like mpegts_input,
+mpegts_network and mpegts_mux, which have ic_perm_def = ACCESS_ADMIN.
+Set it for them as well.
+
+Assisted-by: Claude:claude-opus-5-5
+[Backport to v4.2.8: mpegts_mux_sched_class keeps its 4.2 caption.]
+
+(cherry picked from commit 81ce48efe6dd520397014ed854bab23a36a04ba2)
+---
+ src/descrambler/caclient.c                   | 2 ++
+ src/input/mpegts/linuxdvb/linuxdvb_adapter.c | 2 ++
+ src/input/mpegts/linuxdvb/linuxdvb_ca.c      | 2 ++
+ src/input/mpegts/linuxdvb/linuxdvb_satconf.c | 4 ++++
+ src/input/mpegts/mpegts_mux_sched.c          | 2 ++
+ src/input/mpegts/satip/satip.c               | 2 ++
+ src/input/mpegts/satip/satip_satconf.c       | 2 ++
+ src/input/mpegts/tvhdhomerun/tvhdhomerun.c   | 2 ++
+ 8 files changed, 18 insertions(+)
+
+diff --git a/src/descrambler/caclient.c b/src/descrambler/caclient.c
+index 92d08a451..75c1583ef 100644
+--- a/src/descrambler/caclient.c
++++ b/src/descrambler/caclient.c
+@@ -17,6 +17,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "settings.h"
+ #include "caclient.h"
+ 
+@@ -241,6 +242,7 @@ CLASS_DOC(caclient)
+ const idclass_t caclient_class =
+ {
+   .ic_class      = "caclient",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("Conditional Access Client"),
+   .ic_changed    = caclient_class_changed,
+   .ic_save       = caclient_class_save,
+diff --git a/src/input/mpegts/linuxdvb/linuxdvb_adapter.c b/src/input/mpegts/linuxdvb/linuxdvb_adapter.c
+index cadf697a6..dac55a01e 100644
+--- a/src/input/mpegts/linuxdvb/linuxdvb_adapter.c
++++ b/src/input/mpegts/linuxdvb/linuxdvb_adapter.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "input.h"
+ #include "linuxdvb_private.h"
+ #include "queue.h"
+@@ -128,6 +129,7 @@ linuxdvb_adapter_class_active_get ( void *obj )
+ const idclass_t linuxdvb_adapter_class =
+ {
+   .ic_class      = "linuxdvb_adapter",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("LinuxDVB adapter"),
+   .ic_event      = "linuxdvb_adapter",
+   .ic_save       = linuxdvb_adapter_class_save,
+diff --git a/src/input/mpegts/linuxdvb/linuxdvb_ca.c b/src/input/mpegts/linuxdvb/linuxdvb_ca.c
+index 565b790aa..056e6cb08 100644
+--- a/src/input/mpegts/linuxdvb/linuxdvb_ca.c
++++ b/src/input/mpegts/linuxdvb/linuxdvb_ca.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "linuxdvb_private.h"
+ #include "notify.h"
+ 
+@@ -194,6 +195,7 @@ linuxdvb_ca_class_active_get ( void *obj )
+ const idclass_t linuxdvb_ca_class =
+ {
+   .ic_class      = "linuxdvb_ca",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("Linux DVB CA"),
+   .ic_changed    = linuxdvb_ca_class_changed,
+   .ic_get_title  = linuxdvb_ca_class_get_title,
+diff --git a/src/input/mpegts/linuxdvb/linuxdvb_satconf.c b/src/input/mpegts/linuxdvb/linuxdvb_satconf.c
+index af2792375..cea435e9e 100644
+--- a/src/input/mpegts/linuxdvb/linuxdvb_satconf.c
++++ b/src/input/mpegts/linuxdvb/linuxdvb_satconf.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "linuxdvb_private.h"
+ #include "settings.h"
+ 
+@@ -244,6 +245,7 @@ CLASS_DOC(linuxdvb_satconf) /* Referenced by multiple classes. */
+ const idclass_t linuxdvb_satconf_class =
+ {
+   .ic_class      = "linuxdvb_satconf",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("DVB-S Satellite Configuration"),
+   .ic_event      = "linuxdvb_satconf",
+   .ic_get_title  = linuxdvb_satconf_class_get_title,
+@@ -1488,6 +1490,7 @@ linuxdvb_satconf_ele_class_active_get ( void *obj )
+ const idclass_t linuxdvb_satconf_ele_class =
+ {
+   .ic_class      = "linuxdvb_satconf_ele",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("Satconf"),
+   .ic_doc        = tvh_doc_linuxdvb_satconf_class,
+   .ic_event      = "linuxdvb_satconf_ele",
+@@ -1685,6 +1688,7 @@ linuxdvb_diseqc_class_active_get ( void *obj )
+ const idclass_t linuxdvb_diseqc_class =
+ {
+   .ic_class       = "linuxdvb_diseqc",
++  .ic_perm_def    = ACCESS_ADMIN,
+   .ic_caption     = N_("DiseqC"),
+   .ic_event       = "linuxdvb_diseqc",
+   .ic_get_title   = linuxdvb_diseqc_class_get_title,
+diff --git a/src/input/mpegts/mpegts_mux_sched.c b/src/input/mpegts/mpegts_mux_sched.c
+index 7b7a95820..3d4ded589 100644
+--- a/src/input/mpegts/mpegts_mux_sched.c
++++ b/src/input/mpegts/mpegts_mux_sched.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "input.h"
+ #include "input/mpegts/mpegts_mux_sched.h"
+ #include "streaming.h"
+@@ -124,6 +125,7 @@ PROP_DOC(cron)
+ const idclass_t mpegts_mux_sched_class =
+ {
+   .ic_class      = "mpegts_mux_sched",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("Mux Scheduler"),
+   .ic_event      = "mpegts_mux_sched",
+   .ic_doc        = tvh_doc_mpegts_mux_sched_class,
+diff --git a/src/input/mpegts/satip/satip.c b/src/input/mpegts/satip/satip.c
+index 13a1a6621..e3bc3bba7 100644
+--- a/src/input/mpegts/satip/satip.c
++++ b/src/input/mpegts/satip/satip.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "input.h"
+ #include "htsbuf.h"
+ #include "htsmsg_xml.h"
+@@ -226,6 +227,7 @@ CLASS_DOC(satip_client)
+ const idclass_t satip_device_class =
+ {
+   .ic_class      = "satip_client",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_event      = "satip_client",
+   .ic_caption    = N_("SAT>IP Client"),
+   .ic_doc        = tvh_doc_satip_client_class,
+diff --git a/src/input/mpegts/satip/satip_satconf.c b/src/input/mpegts/satip/satip_satconf.c
+index 14465cd5b..b3c3f1adf 100644
+--- a/src/input/mpegts/satip/satip_satconf.c
++++ b/src/input/mpegts/satip/satip_satconf.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "satip_private.h"
+ #include "settings.h"
+ 
+@@ -336,6 +337,7 @@ CLASS_DOC(satip_satconf)
+ const idclass_t satip_satconf_class =
+ {
+   .ic_class      = "satip_satconf",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("SAT>IP Satellite Configuration"),
+   .ic_event      = "satip_satconf",
+   .ic_doc        = tvh_doc_satip_satconf_class,
+diff --git a/src/input/mpegts/tvhdhomerun/tvhdhomerun.c b/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
+index 891efe761..1bc07074b 100644
+--- a/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
++++ b/src/input/mpegts/tvhdhomerun/tvhdhomerun.c
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include "tvheadend.h"
++#include "access.h"
+ #include "input.h"
+ #include "htsbuf.h"
+ #include "settings.h"
+@@ -176,6 +177,7 @@ tvhdhomerun_device_class_get_ip_address ( void *obj )
+ const idclass_t tvhdhomerun_device_class =
+ {
+   .ic_class      = "tvhdhomerun_client",
++  .ic_perm_def   = ACCESS_ADMIN,
+   .ic_caption    = N_("tvhdhomerun client"),
+   .ic_save       = tvhdhomerun_device_class_save,
+   .ic_get_childs = tvhdhomerun_device_class_get_childs,

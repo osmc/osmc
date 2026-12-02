@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MikrotikExe <juraj.chudy16@gmail.com>
+Date: Sun, 27 Sep 2026 15:19:51 +0200
+Subject: [PATCH] http: do not read past the end of the header string on the
+ last value
+
+http_get_header_value() splits a header into comma-separated tokens. For
+an unquoted value it wrote the terminating NUL and then always advanced
+the pointer one more character. When that value is the last token (no
+trailing comma) the extra step moved the pointer past the end of the
+string allocated by tvh_strdupa() (alloca(strlen + 1)), and the loop
+condition while (*s) then read one byte past the stack buffer.
+
+With the default Digest authentication this is reachable by any client
+whose Authorization header ends with a field that has no trailing comma
+(for example just username or response). An AddressSanitizer build on a
+production server aborted on it.
+
+Advance past the separator only when there actually is one.
+
+(cherry picked from commit ae2644131eac2fd92c98d85a2c9e2551027205e6)
+---
+ src/http.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/http.c b/src/http.c
+index 3a9a1a8d0..db0efbd09 100644
+--- a/src/http.c
++++ b/src/http.c
+@@ -496,8 +496,10 @@ http_get_header_value(const char *hdr, const char *name)
+     } else {
+       val = s;
+       while (*s && *s != ',') s++;
+-      *s = '\0';
+-      s++;
++      if (*s == ',') {
++        *s = '\0';
++        s++;
++      }
+     }
+     if (*start && strcmp(name, start) == 0)
+       return strdup(val);

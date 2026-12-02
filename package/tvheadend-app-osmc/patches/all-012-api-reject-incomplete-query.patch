@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jaroslav Kysela <perex@perex.cz>
+Date: Thu, 21 Mar 2019 08:49:34 +0100
+Subject: [PATCH] api: return an error when incomplete query is passed, fixes
+ #5568
+
+(cherry picked from commit 67e75a9321cfe4303346bdff2cf305895fe5a0d6)
+---
+ src/webui/webui_api.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/webui/webui_api.c b/src/webui/webui_api.c
+index 895214431..673d81643 100644
+--- a/src/webui/webui_api.c
++++ b/src/webui/webui_api.c
+@@ -36,11 +36,17 @@ webui_api_handler
+   /* Build arguments */
+   args = htsmsg_create_map();
+   TAILQ_FOREACH(ha, &hc->hc_req_args, link) {
++    if (ha->val == NULL) {
++      r = EINVAL;
++      goto destroy_args;
++    }
+     htsmsg_add_str(args, ha->key, ha->val);
+   }
+       
+   /* Call */
+   r = api_exec(hc->hc_access, remain, args, &resp);
++
++destroy_args:
+   htsmsg_destroy(args);
+   
+   /* Convert error */

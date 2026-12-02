@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OSMC <>
+Date: Wed, 2 Dec 2026 08:07:28 +0000
+Subject: [PATCH] dvr: admin rights to change a DVR profile
+
+dvr_config_class_perm() let users with DVR rights change and delete DVR
+profiles as well as read them. A profile holds settings meant for
+admins, such as the storage path and the pre- and post-processing
+commands.
+
+Keep reading open, as the DVR dialogs list the profiles, and require
+admin rights to change or delete one.
+---
+ src/dvr/dvr_config.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/dvr/dvr_config.c b/src/dvr/dvr_config.c
+index 19bd0dad6..629e115c1 100644
+--- a/src/dvr/dvr_config.c
++++ b/src/dvr/dvr_config.c
+@@ -582,6 +582,11 @@ dvr_config_class_perm(idnode_t *self, access_t *a, htsmsg_t *msg_to_write)
+     return -1;
+   if (!access_verify2(a, ACCESS_ADMIN))
+     return 0;
++  /* a DVR profile holds the commands run before and after a recording and
++   * the storage path: reading one stays open (the DVR dialogs list them),
++   * changing or deleting one needs admin */
++  if (msg_to_write)
++    return -1;
+   if (a->aa_dvrcfgs) {
+     my_uuid = idnode_uuid_as_str(&cfg->dvr_id, ubuf);
+     HTSMSG_FOREACH(f, a->aa_dvrcfgs) {

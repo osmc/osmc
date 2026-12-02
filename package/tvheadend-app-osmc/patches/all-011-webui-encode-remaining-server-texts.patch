@@ -1,0 +1,223 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: OSMC <>
+Date: Wed, 2 Dec 2026 08:07:28 +0000
+Subject: [PATCH] webui: show the remaining texts of the server as text
+
+Follow-up to "webui: show the texts of the server as text" for places of
+the classic interface it does not cover: the grids and bandwidth monitor
+titles of the Status tab, the DVR details window title, and the lists of
+combo boxes, LovCombo and MultiSelect.
+
+Encode them as text, with tvheadend.renderText for grid columns and an
+encoding default list template for combo boxes.
+---
+ src/webui/static/app/dvr.js                 |  2 +-
+ src/webui/static/app/status.js              | 18 ++++++++++++++++--
+ src/webui/static/app/tvheadend.js           | 21 +++++++++++++++++++++
+ src/webui/static/lovcombo/lovcombo-all.js   |  2 +-
+ src/webui/static/multiselect/multiselect.js |  2 +-
+ 5 files changed, 40 insertions(+), 5 deletions(-)
+
+diff --git a/src/webui/static/app/dvr.js b/src/webui/static/app/dvr.js
+index 26699e44a..46fa9cc0a 100644
+--- a/src/webui/static/app/dvr.js
++++ b/src/webui/static/app/dvr.js
+@@ -97,7 +97,7 @@ tvheadend.dvrDetails = function(uuid) {
+         }
+ 
+         var win = new Ext.Window({
+-            title: title,
++            title: tvheadend.htmlEncode(title),
+             iconCls: 'info',
+             layout: 'fit',
+             width: 650,
+diff --git a/src/webui/static/app/status.js b/src/webui/static/app/status.js
+index bc8ce7f3c..93197d89a 100644
+--- a/src/webui/static/app/status.js
++++ b/src/webui/static/app/status.js
+@@ -91,6 +91,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'hostname',
+                 header: _("Hostname"),
+                 dataIndex: 'hostname',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -98,6 +99,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'username',
+                 header: _("Username"),
+                 dataIndex: 'username',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -105,6 +107,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'title',
+                 header: _("Title"),
+                 dataIndex: 'title',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -112,6 +115,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'channel',
+                 header: _("Channel"),
+                 dataIndex: 'channel',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -119,6 +123,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'service',
+                 header: _("Service"),
+                 dataIndex: 'service',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -126,6 +131,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'profile',
+                 header: _("Profile"),
+                 dataIndex: 'profile',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -144,6 +150,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'state',
+                 header: _("State"),
+                 dataIndex: 'state',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -151,6 +158,7 @@ tvheadend.status_subs = function(panel, index)
+                 id: 'descramble',
+                 header: _("Descramble"),
+                 dataIndex: 'descramble',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -372,12 +380,14 @@ tvheadend.status_streams = function(panel, index)
+                 width: 120,
+                 header: _("Input"),
+                 dataIndex: 'input',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+                 width: 100,
+                 header: _("Stream"),
+                 dataIndex: 'stream',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             },
+             {
+@@ -614,12 +624,14 @@ tvheadend.status_conns = function(panel, index) {
+                 id: 'type',
+                 header: _("Type"),
+                 dataIndex: 'type',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             }, {
+                 width: 50,
+                 id: 'peer',
+                 header: _("Client Address"),
+                 dataIndex: 'peer',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             }, {
+                 width: 50,
+@@ -632,6 +644,7 @@ tvheadend.status_conns = function(panel, index) {
+                 id: 'user',
+                 header: _("Username"),
+                 dataIndex: 'user',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             }, {
+                 width: 50,
+@@ -645,6 +658,7 @@ tvheadend.status_conns = function(panel, index) {
+                 id: 'server',
+                 header: _("Server Address"),
+                 dataIndex: 'server',
++                renderer: tvheadend.renderText,
+                 sortable: true
+             }, {
+                 width: 50,
+@@ -799,7 +813,7 @@ tvheadend.subscription_bw_monitor = function(id) {
+             var output = Math.round(r.data.out / 125);
+             var ratio = new Number(r.data['in'] / r.data.out).toPrecision(3);
+ 
+-            win.setTitle(r.data.channel);
++            win.setTitle(tvheadend.htmlEncode(r.data.channel));
+             inputLbl.setText(_('In') + ': ' + input + ' kb/s');
+             outputLbl.setText(_('Out') + ': ' + output + ' kb/s');
+             comprLbl.setText(_('Compression ratio') + ': ' + ratio);
+@@ -888,7 +902,7 @@ tvheadend.stream_bw_monitor = function(id) {
+                 return;
+             }
+ 
+-            win.setTitle(r.data.input + ' (' + r.data.stream + ')');
++            win.setTitle(tvheadend.htmlEncode(r.data.input) + ' (' + tvheadend.htmlEncode(r.data.stream) + ')');
+             var input = Math.round(r.data.bps / 1024);
+             inputLbl.setText(_('Input') + ': ' + input + ' kb/s');
+             inputSeries.append(new Date().getTime(), input);
+diff --git a/src/webui/static/app/tvheadend.js b/src/webui/static/app/tvheadend.js
+index 40a34741c..336c97304 100644
+--- a/src/webui/static/app/tvheadend.js
++++ b/src/webui/static/app/tvheadend.js
+@@ -49,6 +49,27 @@ tvheadend.htmlEncode = function(v) {
+   return v == null ? '' : Ext.util.Format.htmlEncode(String(v));
+ };
+ 
++/* a grid column of texts of the server: as text, an empty one as the column
++ * model shows it */
++tvheadend.renderText = function(v) {
++  if (typeof v === 'string')
++    return v.length ? tvheadend.htmlEncode(v) : '&#160;';
++  return v;
++};
++
++/* the list of a combo box shows names of the server - from the broadcast
++ * among them - as text, never as markup */
++(function() {
++  var initList = Ext.form.ComboBox.prototype.initList;
++  Ext.form.ComboBox.prototype.initList = function() {
++    if (!this.tpl)
++      this.tpl = '<tpl for="."><div class="x-combo-list-item">' +
++                 '{[tvheadend.htmlEncode(values["' + this.displayField + '"])]}' +
++                 '</div></tpl>';
++    return initList.apply(this, arguments);
++  };
++})();
++
+ /**
+  * Change uilevel
+  */
+diff --git a/src/webui/static/lovcombo/lovcombo-all.js b/src/webui/static/lovcombo/lovcombo-all.js
+index cc596df91..710efb981 100644
+--- a/src/webui/static/lovcombo/lovcombo-all.js
++++ b/src/webui/static/lovcombo/lovcombo-all.js
+@@ -134,7 +134,7 @@ Ext.ux.form.LovCombo = Ext.extend(Ext.ux.form.ComboAny, {
+ 				+'<img src="' + Ext.BLANK_IMAGE_URL + '" '
+ 				+'class="ux-lovcombo-icon ux-lovcombo-icon-'
+ 				+'{[values.' + this.checkField + '?"checked":"unchecked"' + ']}">'
+-				+'<div class="ux-lovcombo-item-text">{' + (this.displayField || 'text' )+ '}</div>'
++				+'<div class="ux-lovcombo-item-text">{[Ext.util.Format.htmlEncode(values["' + (this.displayField || 'text') + '"] == null ? "" : String(values["' + (this.displayField || 'text') + '"]))]}</div>'
+ 				+'</div>'
+ 				+'</tpl>'
+ 			;
+diff --git a/src/webui/static/multiselect/multiselect.js b/src/webui/static/multiselect/multiselect.js
+index 0450b27c0..39c8e00a8 100644
+--- a/src/webui/static/multiselect/multiselect.js
++++ b/src/webui/static/multiselect/multiselect.js
+@@ -58,7 +58,7 @@ Ext.ux.Multiselect = Ext.extend(Ext.form.Field,  {
+ 		tpl = '<tpl for="."><div class="' + cls + '-item';
+ 		if(Ext.isIE || Ext.isIE7)tpl+='" unselectable=on';
+ 		else tpl+=' x-unselectable"';
+-		tpl+='>{' + this.displayField + '}</div></tpl>';
++		tpl+='>{[Ext.util.Format.htmlEncode(values["' + this.displayField + '"] == null ? "" : String(values["' + this.displayField + '"]))]}</div></tpl>';
+ 
+ 		if(!this.store){
+ 			this.store = new Ext.data.SimpleStore({

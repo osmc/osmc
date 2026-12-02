@@ -1,0 +1,226 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: L-S-D <bernhard@theclan.at>
+Date: Sun, 29 Nov 2026 12:44:00 +0100
+Subject: [PATCH] webui: show the texts of the server as text
+
+The grids of the classic interface showed a string field without a list
+with the default renderer of the column model, and the values of one with a
+list as they came; the log, the EPG grid and the EPG and recording details
+put titles, subtitles, descriptions, names and image addresses into their
+HTML as they were.
+
+They are encoded as text now (tvheadend.htmlEncode); the label formatting
+of descriptions works on the encoded text, and its colour takes a name or
+#rgb only.
+
+[Backport to v4.2.8: the 4.2 web UI has no content icons, credits,
+getDisplayTitle, sortAndAddArray or label formatting, so those hunks do
+not apply. The same fields are encoded where 4.2 builds them inline: the
+EPG details dialog, the title and channel columns of the EPG grid,
+renderText/renderTextLookup, the DVR details dialog, the idnode grid
+renderer and the system log.]
+
+(backported from commit 0a9142f131fe60f936c435abfc2c3936cbfbe6cb)
+---
+ src/webui/static/app/dvr.js       | 18 +++++++++---------
+ src/webui/static/app/epg.js       | 26 +++++++++++++-------------
+ src/webui/static/app/idnode.js    | 12 ++++++++++--
+ src/webui/static/app/tvheadend.js |  8 +++++++-
+ 4 files changed, 39 insertions(+), 25 deletions(-)
+
+diff --git a/src/webui/static/app/dvr.js b/src/webui/static/app/dvr.js
+index 496716973..26699e44a 100644
+--- a/src/webui/static/app/dvr.js
++++ b/src/webui/static/app/dvr.js
+@@ -27,7 +27,7 @@ tvheadend.dvrDetails = function(uuid) {
+         var but;
+ 
+         if (chicon != null && chicon.length > 0) {
+-            content += '<img class="x-epg-chicon" src="' + chicon + '">';
++            content += '<img class="x-epg-chicon" src="' + tvheadend.htmlEncode(chicon) + '">';
+         } else {
+             chicon = null;
+         }
+@@ -39,11 +39,11 @@ tvheadend.dvrDetails = function(uuid) {
+             content += '<div class="x-epg-meta"><font color="red"><span class="x-epg-prefix">' + _('Will be skipped') + '<br>' + _('because it is a rerun of:') + '</span>' + tvheadend.niceDate(duplicate * 1000) + '</font></div>';
+ 
+         if (title)
+-            content += '<div class="x-epg-title">' + title + '</div>';
++            content += '<div class="x-epg-title">' + tvheadend.htmlEncode(title) + '</div>';
+         if (subtitle)
+-            content += '<div class="x-epg-title">' + subtitle + '</div>';
++            content += '<div class="x-epg-title">' + tvheadend.htmlEncode(subtitle) + '</div>';
+         if (episode)
+-            content += '<div class="x-epg-title">' + episode + '</div>';
++            content += '<div class="x-epg-title">' + tvheadend.htmlEncode(episode) + '</div>';
+         if (start_real)
+             content += '<div class="x-epg-time"><span class="x-epg-prefix">' + _('Scheduled Start Time') + ':</span><span class="x-epg-body">' + tvheadend.niceDate(start_real * 1000) + '</span></div>';
+         if (stop_real)
+@@ -56,19 +56,19 @@ tvheadend.dvrDetails = function(uuid) {
+         }
+         content += '<hr class="x-epg-hr"/>';
+         if (desc) {
+-            content += '<div class="x-epg-desc">' + desc + '</div>';
++            content += '<div class="x-epg-desc">' + tvheadend.htmlEncode(desc) + '</div>';
+             content += '<hr class="x-epg-hr"/>';
+         }
+         if (status)
+-            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Status') + ':</span><span class="x-epg-body">' + status + '</span></div>';
++            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Status') + ':</span><span class="x-epg-body">' + tvheadend.htmlEncode(status) + '</span></div>';
+         if (filesize)
+             content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('File size') + ':</span><span class="x-epg-body">' + parseInt(filesize / 1000000) + ' MB</span></div>';
+         if (comment)
+-            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Comment') + ':</span><span class="x-epg-body">' + comment + '</span></div>';
++            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Comment') + ':</span><span class="x-epg-body">' + tvheadend.htmlEncode(comment) + '</span></div>';
+         if (autorec_caption)
+-            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Autorec') + ':</span><span class="x-epg-body">' + autorec_caption + '</span></div>';
++            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Autorec') + ':</span><span class="x-epg-body">' + tvheadend.htmlEncode(autorec_caption) + '</span></div>';
+         if (timerec_caption)
+-            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Time Scheduler') + ':</span><span class="x-epg-body">' + timerec_caption + '</span></div>';
++            content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Time Scheduler') + ':</span><span class="x-epg-body">' + tvheadend.htmlEncode(timerec_caption) + '</span></div>';
+         if (chicon)
+             content += '</div>'; /* x-epg-bottom */
+ 
+diff --git a/src/webui/static/app/epg.js b/src/webui/static/app/epg.js
+index 2c8b914b2..f43079da6 100644
+--- a/src/webui/static/app/epg.js
++++ b/src/webui/static/app/epg.js
+@@ -96,18 +96,18 @@ tvheadend.epgDetails = function(event) {
+         duration = (event.stop - event.start) / 1000;
+ 
+     if (event.channelIcon != null && event.channelIcon.length > 0) {
+-        content += '<img class="x-epg-chicon" src="' + event.channelIcon + '">';
++        content += '<img class="x-epg-chicon" src="' + tvheadend.htmlEncode(event.channelIcon) + '">';
+         chicon = 1;
+     }
+ 
+     if (chicon)
+         content += '<div class="x-epg-left">';
+-    content += '<div class="x-epg-title">' + event.title;
++    content += '<div class="x-epg-title">' + tvheadend.htmlEncode(event.title);
+     if (event.subtitle)
+-        content += "&nbsp;:&nbsp;" + event.subtitle;
++        content += "&nbsp;:&nbsp;" + tvheadend.htmlEncode(event.subtitle);
+     content += '</div>';
+     if (event.episodeOnscreen)
+-        content += '<div class="x-epg-title">' + event.episodeOnscreen + '</div>';
++        content += '<div class="x-epg-title">' + tvheadend.htmlEncode(event.episodeOnscreen) + '</div>';
+     if (event.start)
+       content += '<div class="x-epg-time"><span class="x-epg-prefix">' + _('Start Time') + ':</span><span class="x-epg-body">' + tvheadend.niceDate(event.start) + '</span></div>';
+     if (event.stop)
+@@ -119,19 +119,19 @@ tvheadend.epgDetails = function(event) {
+       content += '<div class="x-epg-bottom">';
+     }
+     if (event.image != null && event.image.length > 0) {
+-      content += '<img class="x-epg-image" src="' + event.image + '">';
++      content += '<img class="x-epg-image" src="' + tvheadend.htmlEncode(event.image) + '">';
+     }
+     content += '<hr class="x-epg-hr"/>';
+     if (event.summary)
+-      content += '<div class="x-epg-summary">' + event.summary + '</div>';
++      content += '<div class="x-epg-summary">' + tvheadend.htmlEncode(event.summary) + '</div>';
+     if (event.description)
+-      content += '<div class="x-epg-desc">' + event.description + '</div>';
++      content += '<div class="x-epg-desc">' + tvheadend.htmlEncode(event.description) + '</div>';
+     if (event.summary || event.description)
+       content += '<hr class="x-epg-hr"/>';
+     if (event.starRating)
+-      content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Star Rating') + ':</span><span class="x-epg-body">' + event.starRating + '</span></div>';
++      content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Star Rating') + ':</span><span class="x-epg-body">' + tvheadend.htmlEncode(event.starRating) + '</span></div>';
+     if (event.ageRating)
+-      content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Age Rating') + ':</span><span class="x-epg-body">' + event.ageRating + '</span></div>';
++      content += '<div class="x-epg-meta"><span class="x-epg-prefix">' + _('Age Rating') + ':</span><span class="x-epg-body">' + tvheadend.htmlEncode(event.ageRating) + '</span></div>';
+     if (event.genre) {
+       var genre = [];
+       Ext.each(event.genre, function(g) {
+@@ -485,13 +485,13 @@ tvheadend.epg = function() {
+     function renderText(value, meta, record) {
+         setMetaAttr(meta, record);
+ 
+-        return value;
++        return tvheadend.htmlEncode(value);
+     }
+ 
+     function renderTextLookup(value, meta, record) {
+         setMetaAttr(meta, record, value);
+         if (!value) return "";
+-        return lookup + value;
++        return lookup + tvheadend.htmlEncode(value);
+     }
+ 
+     function renderInt(value, meta, record) {
+@@ -536,7 +536,7 @@ tvheadend.epg = function() {
+                     var clickable = tvheadend.regexEscape(record.data['title']) !=
+                                     epgStore.baseParams.title;
+                     setMetaAttr(meta, record, value && clickable);
+-                    return !value ? '' : (clickable ? lookup : '') + value;
++                    return !value ? '' : (clickable ? lookup : '') + tvheadend.htmlEncode(value);
+                 },
+                 listeners: { click: { fn: clicked } }
+             },
+@@ -600,7 +600,7 @@ tvheadend.epg = function() {
+                     var clickable = record.data['channelUuid'] !==
+                                     epgStore.baseParams.channel;
+                     setMetaAttr(meta, record, value && clickable);
+-                    return !value ? '' : (clickable ? lookup : '') + value;
++                    return !value ? '' : (clickable ? lookup : '') + tvheadend.htmlEncode(value);
+                 },
+                 listeners: { click: { fn: clicked } }
+             },
+diff --git a/src/webui/static/app/idnode.js b/src/webui/static/app/idnode.js
+index 0c0235e24..7f4bc487e 100644
+--- a/src/webui/static/app/idnode.js
++++ b/src/webui/static/app/idnode.js
+@@ -384,8 +384,16 @@ tvheadend.IdNodeField = function(conf)
+             }
+         }
+ 
++        /* a value is text, never markup: names come from the broadcast
++         * (an empty one as the column model shows it) */
+         if (!st)
+-            return null;
++            return function(v) {
++                if (v && v.push)
++                    v = v.join(',');
++                if (typeof v === 'string')
++                    return v.length ? tvheadend.htmlEncode(v) : '&#160;';
++                return v;
++            };
+ 
+         return function(v) {
+             if (st && st instanceof Ext.data.JsonStore) {
+@@ -404,7 +412,7 @@ tvheadend.IdNodeField = function(conf)
+                 t.sort();
+                 v = t.join(',');
+             }
+-            return v;
++            return typeof v === 'string' ? tvheadend.htmlEncode(v) : v;
+         };
+     };
+ 
+diff --git a/src/webui/static/app/tvheadend.js b/src/webui/static/app/tvheadend.js
+index e8e747d90..40a34741c 100644
+--- a/src/webui/static/app/tvheadend.js
++++ b/src/webui/static/app/tvheadend.js
+@@ -43,6 +43,12 @@ tvheadend.fromCSV = function(s) {
+     return r;
+ }
+ 
++/* a text of the server - names and EPG texts of the broadcast among them - as
++ * text in HTML, never as markup */
++tvheadend.htmlEncode = function(v) {
++  return v == null ? '' : Ext.util.Format.htmlEncode(String(v));
++};
++
+ /**
+  * Change uilevel
+  */
+@@ -833,7 +839,7 @@ tvheadend.log = function(msg, style) {
+     s = style ? '<div style="' + style + '">' : '<div>';
+ 
+     sl = Ext.get('systemlog');
+-    e = Ext.DomHelper.append(sl, s + '<pre>' + msg + '</pre></div>');
++    e = Ext.DomHelper.append(sl, s + '<pre>' + tvheadend.htmlEncode(msg) + '</pre></div>');
+     e.scrollIntoView('systemlog');
+ };
+ 

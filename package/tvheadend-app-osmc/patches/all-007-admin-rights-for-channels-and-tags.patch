@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: L-S-D <bernhard@theclan.at>
+Date: Mon, 30 Nov 2026 10:37:38 +0100
+Subject: [PATCH] channel: admin rights to change a channel or a tag
+
+The channel and channel tag classes set no permission, so a non-admin
+reached them through the generic idnode API and could rename or delete
+channels and tags. Reading stays open, as the channel list and the EPG
+need it; writing now needs admin.
+
+Assisted-by: Claude:claude-opus-5-5
+(cherry picked from commit ed6e33c5d94878629323f0da37c855fc1e2c2a77)
+---
+ src/channels.c | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/src/channels.c b/src/channels.c
+index a2fc1a483..4ada01e99 100644
+--- a/src/channels.c
++++ b/src/channels.c
+@@ -365,11 +365,22 @@ channel_class_epg_running_list ( void *o, const char *lang )
+ CLASS_DOC(channel)
+ PROP_DOC(runningstate)
+ 
++/* reading a channel or a tag stays open (the channel list and the EPG need
++ * it); changing or deleting one needs admin */
++static int
++channel_write_perm(idnode_t *self, access_t *a, htsmsg_t *msg_to_write)
++{
++  if (!msg_to_write)
++    return 0;
++  return access_verify2(a, ACCESS_ADMIN);
++}
++
+ const idclass_t channel_class = {
+   .ic_class      = "channel",
+   .ic_caption    = N_("Channels"),
+   .ic_doc        = tvh_doc_channel_class,
+   .ic_event      = "channel",
++  .ic_perm       = channel_write_perm,
+   .ic_changed    = channel_class_changed,
+   .ic_save       = channel_class_save,
+   .ic_get_title  = channel_class_get_title,
+@@ -1428,6 +1439,7 @@ const idclass_t channel_tag_class = {
+   .ic_caption    = N_("Channel Tags"),
+   .ic_doc        = tvh_doc_channeltag_class,
+   .ic_event      = "channeltag",
++  .ic_perm       = channel_write_perm,
+   .ic_changed    = channel_tag_class_changed,
+   .ic_save       = channel_tag_class_save,
+   .ic_get_title  = channel_tag_class_get_title,
