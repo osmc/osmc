@@ -204,6 +204,8 @@ then
         export CXXFLAGS="${COMPFLAGS} ${CFLAGS}" && \
         export CPPFLAGS="${COMPFLAGS} ${CFLAGS}" && \
 	cmake -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_C_FLAGS="${CFLAGS} -g1" \
+            -DCMAKE_CXX_FLAGS="${CXXFLAGS} -g1" \
             -DCMAKE_INSTALL_LIBDIR=/usr/lib \
             -DCMAKE_INCLUDE_PATH=/usr/osmc/include \
             -DCMAKE_LIBRARY_PATH=/usr/osmc/lib \
@@ -243,6 +245,8 @@ then
         export CPPFLAGS="${COMPFLAGS} ${CFLAGS}" && \
         export LDFLAGS="-L/opt/vero3/lib" && \
         cmake -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_C_FLAGS="${CFLAGS} -g1" \
+            -DCMAKE_CXX_FLAGS="${CXXFLAGS} -g1" \
             -DCMAKE_INSTALL_LIBDIR=/usr/lib \
             -DCMAKE_PREFIX_PATH=/opt/vero3 \
             -DCMAKE_INCLUDE_PATH=/opt/vero3/include \
@@ -284,6 +288,8 @@ then
         export CPPFLAGS="${COMPFLAGS} ${CFLAGS}" && \
         export LDFLAGS="-L/opt/vero5/lib" && \
         cmake -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_C_FLAGS="${CFLAGS} -g1" \
+            -DCMAKE_CXX_FLAGS="${CXXFLAGS} -g1" \
             -DCMAKE_INSTALL_LIBDIR=/usr/lib \
             -DCMAKE_PREFIX_PATH=/opt/vero5 \
             -DCMAKE_INCLUDE_PATH=/opt/vero5/include \
