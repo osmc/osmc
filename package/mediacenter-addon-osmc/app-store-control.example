@@ -1,0 +1,141 @@
+# =============================================================================
+# OSMC App Store: example control file
+# =============================================================================
+#
+# Every App Store app is an ordinary Debian package. Its store listing (name,
+# descriptions, maintainer, devices, icon) lives in the package's own
+# DEBIAN/control file, next to the standard Debian fields, so it reaches
+# devices through APT together with the package it describes. There is no
+# separate app list to maintain: once a new version is published to the APT
+# repository, devices see its new details at their next apt update.
+#
+# This file is documentation and is not packaged. To start a new app, copy it
+# to package/<name>/files/DEBIAN/control and fill it in. Every app's control
+# file follows the same layout, so any of them works as a starting point too.
+#
+# Rules for a control file
+#   * Lines starting with '#' are notes. dpkg_build removes them before
+#     packaging, so they never reach the .deb or APT. A '#' anywhere else on
+#     a line is part of the value: there are no end-of-line comments.
+#   * No blank lines: a blank line ends the record.
+#   * Field names are not case-sensitive.
+#   * A value continues on the following lines that start with a space.
+#   * To use an optional field, delete the '#' in front of it.
+#   * Apps built per architecture: if build.sh edits this file, anchor its
+#     patterns, e.g. sed '/^Package:/d'. An unanchored '/Package/d' also
+#     deletes any note or description line containing the word. fix_arch_ctl
+#     also drops any line that is identical to the one before it.
+#
+# What the hooks do (install them once with hooks/install.sh)
+#   pre-commit  sets OSMC-App-Updated to today whenever a commit changes
+#               Version, and removes build leftovers (Installed-Size, and the
+#               lines build.sh writes for apps built per architecture).
+#   pre-push    warns when a package changed without a Version bump, when
+#               OSMC-App-Updated is older than the last Version change, or
+#               when OSMC-App-Name or Description is missing.
+#
+# ---- Standard Debian fields --------------------------------------------------
+#
+# [required] OSMC for OSMC's own packages. It does not make an app official:
+# see "Official apps" at the end of this file.
+Origin: OSMC
+# [required] Package name: lower case, ending in -app-osmc. Apps built per
+# architecture leave this line out: their build.sh writes it with the arch
+# prefix (e.g. armv7-example-app-osmc), and fix_arch_ctl writes Architecture.
+Package: example-app-osmc
+# [required] Bump it whenever anything in the package changes. The repository
+# refuses a different .deb under a version it already has, so an unbumped
+# change never reaches devices.
+Version: 1.0.0-1
+Section: metapackages
+Essential: No
+# Other packages the app needs, comma separated, each optionally with a version
+# limit such as "samba (>= 2:4.13)". Pre-Depends are installed and configured
+# before this package; Depends are installed alongside it.
+#Pre-Depends: example-server
+#Depends: example-library
+# all for apps with no compiled code. Apps built per architecture leave it out.
+Architecture: all
+Priority: optional
+# [required] Person or team responsible for the package.
+Maintainer: Sam G Nazarko <email@samnazarko.co.uk>
+# Project website. A standard Debian field that apt show displays; the store
+# does not use it yet.
+#Homepage: https://example.org/
+# [required] The store's two descriptions.
+#   The text after "Description: " is the short description, shown in the App
+#   Store list. Keep it to one line.
+#   The lines below it are the long description, shown on the app's page. Each
+#   starts with one space. The store joins them into paragraphs and wraps them
+#   to fit the screen, so break lines anywhere (under 80 characters keeps
+#   apt show tidy). A line with just " ." starts a new paragraph. A line that
+#   starts with two spaces is shown exactly as written.
+Description: Example app that shows how App Store metadata is written
+ This is the first paragraph of the long description. On the app's page in
+ the App Store it is joined into one paragraph and wrapped to the width of
+ the screen, whatever the line breaks here.
+ .
+ A second paragraph follows a line holding only a space and a full stop.
+ .
+   This line starts with two spaces, so it is shown exactly as written.
+#
+# ---- App Store fields --------------------------------------------------------
+#
+# [required] Marks the package as an App Store app: packages without it never
+# appear in the store. The number is the version of this set of fields; a
+# store that only knows an older set skips the app rather than misread it.
+OSMC-App: 1
+# [required] Name shown in the App Store list and on the app's page.
+OSMC-App-Name: Example App
+# [required] Date of the last change, YYYY-MM-DD, shown in the store.
+# pre-commit sets it to today whenever a commit changes Version, so there is
+# no need to edit it by hand.
+OSMC-App-Updated: 2026-12-03
+# Who maintains the app, shown on its page. Leave out to show Maintainer.
+#OSMC-App-Maintained-By: OSMC
+# Devices that list the app, space separated, as the osmcdev= value on the
+# device's kernel command line: rbp2, rbp4, vero3 (Vero 4K and 4K+), vero5
+# (Vero V). Leave out to list the app on every device.
+#OSMC-App-Devices: vero3 vero5
+# Icon shown in the store: a full https:// URL. Icons for OSMC's own apps live
+# on download.osmc.tv, at https://download.osmc.tv/apps/icons/<name>.png.
+#
+# No checksum is kept in this file. For any file it serves, download.osmc.tv
+# gives its SHA256, over HTTPS, at the same URL with ?sha256 appended:
+#
+#   curl https://download.osmc.tv/apps/icons/example-app-osmc.png?sha256
+#   prints: <64 hex digits>  example-app-osmc.png
+#
+# The image itself may be sent from a mirror over plain HTTP, so the store
+# computes the SHA256 of what it downloaded and shows the icon only if it
+# matches that answer. Replacing the image on download.osmc.tv changes the
+# answer with it, so nothing here needs editing when an icon changes. To check
+# an icon by hand, compare the ?sha256 answer with:
+#
+#   curl -sL https://download.osmc.tv/apps/icons/example-app-osmc.png | sha256sum
+#
+# Icons hosted anywhere else must still be https://. Other servers offer no
+# ?sha256 to check against, so for them HTTPS is the only check.
+#OSMC-App-Icon: https://download.osmc.tv/apps/icons/example-app-osmc.png
+# Optional, normally left out: from this date the store stops offering the app
+# for new installs. Anyone who already has it installed still sees it, so it
+# can be removed.
+#OSMC-App-Expires: 2027-12-31
+#
+# ---- Official apps -----------------------------------------------------------
+#
+# Nothing in this file makes an app official, and copying it into another
+# repository does not either. My OSMC decides from APT:
+#
+#   In the store list
+#     The repository's InRelease must carry a valid signature from a key listed
+#     by fingerprint in OSMC::Apps::Official-Keys, set in
+#     /etc/apt/apt.conf.d/00-osmc-app-provenance (shipped in this package).
+#
+#   For an installed app
+#     Whenever APT installs or upgrades an app, the app-provenance hook records
+#     the SHA256 of the exact .deb and whether a repository signed that way
+#     lists that SHA256, in /var/lib/osmc/app-provenance/<name>_<arch>.json.
+#     A rebuild under the same name and version has a different SHA256, so it
+#     is not official. Apps installed with dpkg -i bypass APT and have no
+#     record, so My OSMC shows their source as unknown.
