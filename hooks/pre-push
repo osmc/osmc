@@ -87,6 +87,44 @@ check_versions()
 	fi
 }
 
+# App Store apps: OSMC-App-Updated should be no older than the newest commit
+# being pushed that changed Version (pre-commit sets it; this catches commits
+# made with --no-verify), and the fields the store needs should be there.
+check_app_store()
+{
+	base=$1 tip=$2 label=$3 app_warned=0
+	for ctl in $(git diff --name-only "$base" "$tip" -- package/ | grep 'DEBIAN/control$' | sort -u)
+	do
+		cur=$(git show "$tip:$ctl" 2>/dev/null) || continue
+		echo "$cur" | grep -q '^OSMC-App:' || continue
+
+		problems=""
+		updated=$(echo "$cur" | sed -n 's/^OSMC-App-Updated: *//p')
+		bumped=$(git log -1 -G'^Version:' --format=%ad --date=short "$base..$tip" -- "$ctl")
+
+		if ! echo "$updated" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+		then
+			problems="$problems; OSMC-App-Updated is '$updated', not YYYY-MM-DD"
+		elif [ -n "$bumped" ] && \
+		     [ "$(echo "$updated" | tr -d -)" -lt "$(echo "$bumped" | tr -d -)" ]
+		then
+			problems="$problems; Version changed on $bumped but OSMC-App-Updated is $updated"
+		fi
+		echo "$cur" | grep -q '^OSMC-App-Name:' || problems="$problems; no OSMC-App-Name"
+		echo "$cur" | grep -q '^Description:' || problems="$problems; no Description"
+
+		if [ -n "$problems" ]
+		then
+			if [ $app_warned -eq 0 ]
+			then
+				echo "App Store metadata to check ($label):"
+				app_warned=1
+			fi
+			printf '  %-30s %s\n' "$(echo "$ctl" | cut -d/ -f2)" "${problems#; }"
+		fi
+	done
+}
+
 while read -r local_ref local_sha remote_ref remote_sha
 do
 	case "$local_sha" in
@@ -102,6 +140,7 @@ do
 	fi
 
 	check_versions "$base" "$local_sha" "${remote_ref#refs/heads/}"
+	check_app_store "$base" "$local_sha" "${remote_ref#refs/heads/}"
 done
 
 exit 0

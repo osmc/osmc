@@ -18,6 +18,10 @@
 #                    if it comes after that line and is beyond the number of
 #                    Depends lines already committed.
 #
+#   OSMC-App-Updated in App Store apps (control files with an OSMC-App field)
+#                    set to today when the commit changes Version, so the date
+#                    the store shows always moves with the version.
+#
 # Decisions are made on what is staged, and only staged control files are
 # looked at. A file is edited only when it has no unstaged changes: the edit has
 # to be staged with git add, which would sweep unrelated work into the commit.
@@ -25,6 +29,7 @@
 # commit stops with the reason.
 
 blocked=""
+today=$(date +%Y-%m-%d)
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
@@ -75,6 +80,23 @@ do
 	then
 		sed -i '/^Installed-Size:/d' "$tmp/new"
 		fixes="$fixes, removed Installed-Size"
+	fi
+
+	if grep -q '^OSMC-App:' "$tmp/new"
+	then
+		new_v=$(sed -n 's/^Version: *//p' "$tmp/new")
+		old_v=$(sed -n 's/^Version: *//p' "$tmp/committed")
+		if [ -n "$new_v" ] && [ "$new_v" != "$old_v" ] && \
+		   ! grep -q "^OSMC-App-Updated: $today\$" "$tmp/new"
+		then
+			if grep -q '^OSMC-App-Updated:' "$tmp/new"
+			then
+				sed -i "s/^OSMC-App-Updated:.*/OSMC-App-Updated: $today/" "$tmp/new"
+			else
+				sed -i "/^OSMC-App:/a OSMC-App-Updated: $today" "$tmp/new"
+			fi
+			fixes="$fixes, set OSMC-App-Updated to $today (Version ${old_v:-new} -> $new_v)"
+		fi
 	fi
 
 	cmp -s "$tmp/staged" "$tmp/new" && continue
