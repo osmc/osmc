@@ -38,6 +38,10 @@ except ImportError:
 ADDON_ID = 'script.module.osmcsetting.updates'
 DIALOG = xbmcgui.Dialog()
 
+# Home window property through which the App Store follows the background
+# refresh it asks for: 'updating', then 'updated' or 'failed'
+APP_STORE_LISTS = 'OSMC_apfstore_lists'
+
 log = StandardLogger(ADDON_ID, os.path.basename(__file__)).log
 
 
@@ -144,6 +148,8 @@ class Main(object):
             'apt_action_list_error': self.apt_action_list_error,
             'action_list': self.action_list,
             'apt_cache action_list complete': self.action_list_complete,
+            'update_lists': self.update_lists,
+            'apt_cache update_lists complete': self.update_lists_complete,
             'pre_backup_complete': self.pre_backup_complete,
 
         }
@@ -740,6 +746,24 @@ class Main(object):
 
         else:
             _ = DIALOG.ok(self.lang(32077), '[CR]'.join([self.lang(32129), self.lang(32130)]))
+
+    def update_lists(self):
+        """
+            The App Store asks for a quiet refresh of the package lists when it opens
+            with lists more than a day old. No dialog either way: the result goes
+            back to the store through a Home window property.
+        """
+        # downloaded updates are waiting to be installed: leave the lists as they are
+        if self.update_checks_suppressed():
+            self.window.setProperty(APP_STORE_LISTS, 'failed')
+            return
+
+        self.window.setProperty(APP_STORE_LISTS, 'updating')
+        subprocess.Popen(['sudo', 'python3', os.path.join(self.lib_path, 'apt_cache_action.py'),
+                          'update_lists'])
+
+    def update_lists_complete(self, ok=False):
+        self.window.setProperty(APP_STORE_LISTS, 'updated' if ok else 'failed')
 
     def action_list_complete(self):
 

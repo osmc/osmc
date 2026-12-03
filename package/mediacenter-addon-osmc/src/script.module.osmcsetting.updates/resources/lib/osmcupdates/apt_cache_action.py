@@ -71,6 +71,7 @@ class Main(object):
         self.action_to_method = {
             'update': self.update,
             'update_manual': self.update,
+            'update_lists': self.update_lists,
             'commit': self.commit,
             'fetch': self.fetch,
             'action_list': self.action_list,
@@ -79,7 +80,9 @@ class Main(object):
         try:
             self.act()
 
-            if action != 'update_manual':
+            # update_lists shows no progress bar, so has none to close; closing
+            # one here would close the progress bar of whatever else is running
+            if action not in ('update_manual', 'update_lists'):
                 call_parent('progress_bar', {
                     'kill': True
                 })
@@ -107,10 +110,17 @@ class Main(object):
         print('===================================================================')
 
     def respond(self):
+        # the App Store's background refresh reports quietly, success or not:
+        # no dialog for something the user did not ask for
+        if self.action == 'update_lists':
+            call_parent('apt_cache update_lists complete', {
+                'ok': self.error_message == ''
+            })
+
         # check if the action was installing something from the apf store,
         # then check if errormsg is populated if so, then call parent with
         # the apf store install failed message
-        if self.action == 'action_list' and self.error_message != '':
+        elif self.action == 'action_list' and self.error_message != '':
             call_parent('apt_action_list_error', {
                 'error': self.error_message,
                 'package': self.error_package,
@@ -298,6 +308,27 @@ class Main(object):
                 })
 
         return '%s %s cache updated' % (datetime.now(), 'apt_cache_action.py')
+
+    def update_lists(self):
+        """
+            Refresh the package lists for the App Store, quietly: no progress bar,
+            and no follow-up check for updates to install. As with update(), a
+            source that fails only matters if no usable lists are left.
+        """
+        self.cache = apt.Cache()
+
+        try:
+            self.cache.update()
+
+        except apt.cache.FetchFailedException as e:
+            self.partial_error = str(e)
+
+            print('%s %s WARNING some sources could not be updated: %s' %
+                  (datetime.now(), 'apt_cache_action.py', self.partial_error))
+
+            if not self.usable_lists():
+                self.error_message = 'Unable to reach any update server...'
+                self.error_detail = self.partial_error
 
     def usable_lists(self):
         """
