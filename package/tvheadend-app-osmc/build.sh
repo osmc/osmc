@@ -14,7 +14,7 @@ if [ $build_return == 99 ]
 then
 	echo -e "Building TVHeadend"
 	out=$(pwd)/files
-	sed '/Package/d' -i files/DEBIAN/control
+	sed '/^Package:/d' -i files/DEBIAN/control
 	rm -f files/etc/osmc/apps.d/*tvheadend-app-osmc
 	update_sources
 	handle_dep "pkg-config"

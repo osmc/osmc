@@ -14,7 +14,7 @@ if [ $build_return == 99 ]
 then
 	echo -e "Building Transmission"
 	out=$(pwd)/files
-	sed '/Package/d' -i files/DEBIAN/control
+	sed '/^Package:/d' -i files/DEBIAN/control
 	rm -f files/etc/osmc/apps.d/*transmission-app-osmc
 	update_sources
 	handle_dep "autoconf"

@@ -20,7 +20,7 @@ export BUILD_OPTION_DEFAULTS=$(($BUILD_OPTION_LANGC + $BUILD_OPTION_USE_O3 + $BU
 
 function fix_arch_ctl()
 {
-	sed '/Architecture/d' -i $1
+	sed '/^Architecture:/d' -i $1
 	test $(arch)x == i686x && echo "Architecture: i386" >> $1
 	test $(arch)x == armv7lx && echo "Architecture: armhf" >> $1
 	test $(arch)x == x86_64x && echo "Architecture: amd64" >> $1
@@ -249,10 +249,17 @@ function dpkg_build()
 {
 	# Calculate package size and update control file before packaging.
 	if [ ! -e "$1" -o ! -e "$1/DEBIAN/control" ]; then exit 1; fi
-	sed '/^Installed-Size/d' -i "$1/DEBIAN/control"
+	# dpkg-deb rejects '#' lines, so package a copy of the control file
+	# without its notes, then put the documented file back.
+	local orig rc
+	orig=$(mktemp)
+	cp -p "$1/DEBIAN/control" "$orig"
+	sed -e '/^#/d' -e '/^Installed-Size/d' -i "$1/DEBIAN/control"
 	size=$(du -s --apparent-size "$1" | awk '{print $1}')
 	echo "Installed-Size: $size" >> "$1/DEBIAN/control"
-	dpkg -b "$1" "$2"
+	dpkg -b "$1" "$2"; rc=$?
+	cp -p "$orig" "$1/DEBIAN/control"; rm -f "$orig"
+	return $rc
 }
 
 export -f fix_arch_ctl

@@ -14,7 +14,7 @@ if [ $build_return == 99 ]
 then
 	echo -e "Building VNC Server for Vero"
 	out=$(pwd)/files
-	sed '/Package/d' -i files/DEBIAN/control
+	sed '/^Package:/d' -i files/DEBIAN/control
 	rm -f files/etc/osmc/apps.d/*aml-vnc-app-osmc
 	update_sources
 	handle_dep libvncserver-dev
