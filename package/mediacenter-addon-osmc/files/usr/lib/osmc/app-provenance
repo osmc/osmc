@@ -79,9 +79,10 @@ def main():
                 if hs is None or hs.hashvalue != digest:
                     continue                          # same version, different file
                 fprs = signers.fingerprints(signers.release_file(pfile))
+                # OSMC's Release files carry Codename but no Suite, so fall back to it
                 sources.append({'site': pfile.site, 'origin': pfile.origin,
-                                'label': pfile.label, 'suite': pfile.archive,
-                                'component': pfile.component,
+                                'label': pfile.label, 'suite': pfile.archive or pfile.codename,
+                                'codename': pfile.codename, 'component': pfile.component,
                                 'signed_by': sorted(fprs), 'official': bool(fprs & keys)})
         rec = {'package': name, 'architecture': arch, 'version': version, 'sha256': digest,
                'official': any(s['official'] for s in sources),
