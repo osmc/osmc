@@ -1,0 +1,102 @@
+#!/usr/bin/python3 -I
+"""
+APT hook (DPkg::Pre-Install-Pkgs, protocol version 3), shipped in
+mediacenter-addon-osmc as /usr/lib/osmc/app-provenance.
+
+Records where each App Store package that APT installs or upgrades came from,
+so My OSMC can later say whether the *installed* version was official, even
+after that version has left the repo. dpkg keeps no record of this itself.
+
+Runs as root for every APT-driven install: My OSMC (python3-apt), the apt
+command line and updates. Packages installed with plain `dpkg -i` bypass APT
+and get no record, so My OSMC shows them as "source unknown".
+
+Each app .deb is matched by SHA256 against the signed Packages indexes in the
+APT cache, and the matching repo's cached InRelease must carry a valid
+signature from a key in OSMC::Apps::Official-Keys (see
+app_store_official_repos.py). Runs before dpkg, so before
+APT::Keep-Downloaded-Packages "false" deletes the .deb.
+Writes /var/lib/osmc/app-provenance/<package>_<arch>.json.
+
+It must never stop an install: every error is reported and ignored, and the
+APT config calls it with "|| true" in case the script itself is missing.
+"""
+import sys
+
+STATE = '/var/lib/osmc/app-provenance'
+
+
+def main():
+    # Read all of stdin first, whatever happens, so APT's write never fails.
+    lines = sys.stdin.read().split('\n')
+    if not lines or not lines[0].startswith('VERSION '):
+        return
+    start = lines.index('') + 1 if '' in lines else len(lines)
+    debs = [l.split()[-1] for l in lines[start:] if l.strip().endswith('.deb')]
+    if not debs:
+        return
+
+    import datetime, hashlib, json, os, subprocess   # noqa: E401
+    import apt_inst
+    import apt_pkg
+    apt_pkg.init()
+
+    apps = []                                         # cheap check, no cache yet
+    for path in debs:
+        ctl = apt_pkg.TagSection(apt_inst.DebFile(path).control.extractdata('control'))
+        if ctl.get('OSMC-App'):
+            apps.append((path, ctl['Package'], ctl['Version'], ctl['Architecture']))
+    if not apps:
+        return                                        # most updates stop here
+
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import app_store_official_repos as official_repos  # ships next to this script
+    keys = official_repos.official_keys()
+    signers = official_repos.Signers()
+    native = apt_pkg.config.find('APT::Architecture')
+    cache = apt_pkg.Cache(None)
+    records = apt_pkg.PackageRecords(cache)
+    os.makedirs(STATE, mode=0o755, exist_ok=True)
+
+    for path, name, version, arch in apps:
+        h = hashlib.sha256()
+        with open(path, 'rb') as f:
+            for block in iter(lambda: f.read(1 << 20), b''):
+                h.update(block)
+        digest = h.hexdigest()
+        sources = []
+        try:
+            pkg = cache[name if arch in ('all', native) else '%s:%s' % (name, arch)]
+            versions = [v for v in pkg.version_list if v.ver_str == version]
+        except KeyError:
+            versions = []
+        for ver in versions:
+            for pfile, idx in ver.file_list:
+                if pfile.archive == 'now' or pfile.not_source:
+                    continue
+                records.lookup((pfile, idx))
+                hs = records.hashes.find('SHA256')
+                if hs is None or hs.hashvalue != digest:
+                    continue                          # same version, different file
+                fprs = signers.fingerprints(signers.release_file(pfile))
+                sources.append({'site': pfile.site, 'origin': pfile.origin,
+                                'label': pfile.label, 'suite': pfile.archive,
+                                'component': pfile.component,
+                                'signed_by': sorted(fprs), 'official': bool(fprs & keys)})
+        rec = {'package': name, 'architecture': arch, 'version': version, 'sha256': digest,
+               'official': any(s['official'] for s in sources),
+               'sources': sources,
+               'recorded': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}
+        out = os.path.join(STATE, '%s_%s.json' % (name, arch))
+        with open(out + '.tmp', 'w', encoding='utf-8') as fh:
+            json.dump(rec, fh, indent=1)
+        os.chmod(out + '.tmp', 0o644)
+        os.replace(out + '.tmp', out)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except BaseException as e:                        # never block an install
+        print('osmc app-provenance: not recorded: %s' % e, file=sys.stderr)
+    sys.exit(0)

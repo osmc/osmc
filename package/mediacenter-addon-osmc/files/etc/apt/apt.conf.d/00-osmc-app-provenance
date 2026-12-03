@@ -1,0 +1,9 @@
+// Record where each App Store app APT installs came from, so My OSMC can show
+// whether the installed version is official. "|| true": a missing or broken
+// hook must never stop an install.
+DPkg::Pre-Install-Pkgs { "/usr/lib/osmc/app-provenance || true"; };
+DPkg::Tools::Options::/usr/lib/osmc/app-provenance::Version "3";
+
+// Keys whose signature on a repository's InRelease makes its apps official,
+// by primary-key fingerprint, so where the key file lives does not matter.
+OSMC::Apps::Official-Keys { "87356F38CC1553D23E8AE1E1553B25A766C762CC"; };
