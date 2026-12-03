@@ -6,4 +6,7 @@ DPkg::Tools::Options::/usr/lib/osmc/app-provenance::Version "3";
 
 // Keys whose signature on a repository's InRelease makes its apps official,
 // by primary-key fingerprint, so where the key file lives does not matter.
+// A signature from any one of them is enough: list each key a repository is
+// signed with (the Bullseye key, the Trixie key, ...), and keep a key listed
+// while any repository is still signed with it.
 OSMC::Apps::Official-Keys { "87356F38CC1553D23E8AE1E1553B25A766C762CC"; };
