@@ -14,44 +14,94 @@
 # within a day. At push time the whole branch is visible and the question
 # becomes answerable: does this push touch package X without bumping X
 # anywhere in it?
+#
+# What is checked is what is being pushed: git gives this hook one line per
+# ref (any branch, to any remote), and each is compared with what the remote
+# already has for it -- or, for a new branch, with where it leaves the remote's
+# default branch. Everything is read from commits, never the working tree.
 
-remote_head=$(git rev-parse --verify --quiet "refs/remotes/$1/master") || exit 0
-range="$remote_head..HEAD"
+remote="$1"
 
-git rev-list "$range" >/dev/null 2>&1 || exit 0
-
-warned=0
-
-check_tree()
+# the commit a push of $1 (local sha) to $2 (remote ref, remote sha $3) builds on
+base_for()
 {
-	for item in $(git diff --name-only "$range" -- "$1/" | cut -d/ -f2 | sort -u)
+	case "$3" in
+	*[!0]*)
+		if git cat-file -e "$3^{commit}" 2>/dev/null
+		then
+			echo "$3"
+			return
+		fi
+		# the remote has moved on since our last fetch: use what we know of it
+		tracking="refs/remotes/$remote/${2#refs/heads/}"
+		git rev-parse --verify --quiet "$tracking" >/dev/null && \
+			git merge-base "$1" "$tracking" 2>/dev/null
+		return ;;
+	esac
+	# new branch on the remote: compare with its default branch
+	for ref in "refs/remotes/$remote/HEAD" "refs/remotes/$remote/master" "refs/remotes/$remote/main"
 	do
-		ctl=$(find "$1/$item" -path '*DEBIAN/control' 2>/dev/null | head -1)
+		if git rev-parse --verify --quiet "$ref" >/dev/null
+		then
+			git merge-base "$1" "$ref" 2>/dev/null
+			return
+		fi
+	done
+}
+
+# the control file of package/<name> or toolchains/<name> at commit $1
+control_at()
+{
+	files=$(git ls-tree -r --name-only "$1" -- "$2/" 2>/dev/null | grep 'DEBIAN/control$' | sort)
+	echo "$files" | grep -qx "$2/files/DEBIAN/control" && { echo "$2/files/DEBIAN/control"; return; }
+	echo "$files" | head -1
+}
+
+check_versions()
+{
+	base=$1 tip=$2 label=$3 warned=0
+	for item in $(git diff --name-only "$base" "$tip" -- package/ toolchains/ | cut -d/ -f1,2 | sort -u)
+	do
+		ctl=$(control_at "$tip" "$item")
 		[ -n "$ctl" ] || continue
 
-		old=$(git show "$remote_head:$ctl" 2>/dev/null | sed -n 's/^Version: *//p')
-		new=$(sed -n 's/^Version: *//p' "$ctl")
+		old=$(git show "$base:$ctl" 2>/dev/null | sed -n 's/^Version: *//p')
+		new=$(git show "$tip:$ctl" | sed -n 's/^Version: *//p')
 
 		if [ -n "$old" ] && [ "$old" = "$new" ]
 		then
 			if [ $warned -eq 0 ]
 			then
-				echo "Changed without a version bump:"
+				echo "Changed without a version bump ($label):"
 				warned=1
 			fi
-			printf '  %-30s still %s\n' "$item" "$new"
+			printf '  %-30s still %s\n' "${item#*/}" "$new"
 		fi
 	done
+
+	if [ $warned -eq 1 ]
+	then
+		echo
+		echo "Fine if deliberate -- they will not be rebuilt until bumped."
+		echo "Pushing anyway."
+	fi
 }
 
-check_tree package
-check_tree toolchains
+while read -r local_ref local_sha remote_ref remote_sha
+do
+	case "$local_sha" in
+		*[!0]*) ;;
+		*) continue ;;             # deleting a remote branch: nothing to check
+	esac
 
-if [ $warned -eq 1 ]
-then
-	echo
-	echo "Fine if deliberate -- they will not be rebuilt until bumped."
-	echo "Pushing anyway."
-fi
+	base=$(base_for "$local_sha" "$remote_ref" "$remote_sha")
+	if [ -z "$base" ]
+	then
+		echo "Not checking $remote_ref: cannot tell what $remote already has."
+		continue
+	fi
+
+	check_versions "$base" "$local_sha" "${remote_ref#refs/heads/}"
+done
 
 exit 0
