@@ -48,7 +48,6 @@ then
 	strip_files "${out}"
 	popd
 	fix_arch_ctl "files/DEBIAN/control"
-	publish_applications_targeted "$(pwd)" "$1" "tvheadend-app-osmc"
 	dpkg_build files/ ${1}-tvheadend-app-osmc.deb
 	build_return=$?
 fi

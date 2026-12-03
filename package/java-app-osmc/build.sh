@@ -6,5 +6,4 @@
 . ../common.sh
 
 echo -e "Building package java-app-osmc"
-publish_applications_any $(pwd) "java-app-osmc"
 dpkg_build files/ java-app-osmc.deb

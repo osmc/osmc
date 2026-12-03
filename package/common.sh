@@ -202,36 +202,6 @@ function handle_dep()
 	fi
 }
 
-function publish_applications_any()
-{
-	# Used by applications that are architecture independent. These are usually metapackages with some configuration files shipped.
-	PKG_TARGETS="rbp1 rbp2 atv vero vero2"
-	for TARGET in $PKG_TARGETS
-	do
-		echo -e "Publishing application for platform ${TARGET}"
-		# No need to change id. Architecture is Any.
-		cp ${1}/app.json ${1}/${TARGET}-${2}.json
-	done
-}
-
-function publish_applications_targeted()
-{
-	# Used by applications that are architecture dependent.
-	echo -e "Publishing application for platform ${TARGET}"
-	# This is a tad hacky. Architecture specific, platform independent
-	if [ "$2" == "armv6l" ]; then devices="rbp1"; fi
-	if [ "$2" == "armv7" ]; then devices="rbp2 vero vero2"; fi
-	if [ "$2" == "i386" ]; then devices="atv"; fi
-	if [ "$2" == "amd64" ]; then devices="pc"; fi
-	# Architecture specific, platform specific
-	devices="$2"
-	for device in $devices
-	do
-	    cp ${1}/app.json ${1}/${device}-${3}.json
-	    sed -e s/\"id\":\ \"/\"id\":\ \"${2}-/ -i ${device}-${3}.json # set the correct package id
-	done
-}
-
 function remove_conflicting()
 {
 	# This is not ideal...
@@ -268,7 +238,5 @@ export -f strip_libs
 export -f build_in_env
 export -f teardown_env
 export -f handle_dep
-export -f publish_applications_any
-export -f publish_applications_targeted
 export -f remove_conflicting
 export -f dpkg_build

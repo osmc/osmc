@@ -1,8 +1,51 @@
+# OSMC App Store app. Lines starting with '#' are notes: dpkg_build strips them
+# before packaging. To use an optional field, delete the '#' in front of it.
+# To start a new app, copy this file. Field names are not case-sensitive.
+#
+# ---- Standard Debian fields --------------------------------------------------
+#
+# OSMC for OSMC's own packages.
 Origin: OSMC
+# No name line here: build.sh writes it with the arch prefix
+# (e.g. armv7-tvheadend-app-osmc). fix_arch_ctl writes the arch line.
+# Bump for every change to this package (pre-push warns if you don't).
+# pre-commit then sets OSMC-App-Updated to today.
 Version: 4.2.8-7
 Section: video
 Essential: No
+# Other packages the app needs, comma separated.
 Depends: dvb-firmware-osmc, dvb-tools, libavahi-client3, avahi-daemon, zlib1g, liburiparser1, python3-minimal, libhdhomerun4, bzip2, liburiparser1, gzip, libdvbcsa1, libssl1.1, libcurl4, libsystemd0
 Priority: optional
 Maintainer: Sam G Nazarko <email@samnazarko.co.uk>
-Description: TVHeadend for OSMC
+# Project website.
+#Homepage: https://example.org/
+# First line: the short description in the App Store list. Indented lines:
+# the long description on the app's page. Every line starts with a space;
+# a line with just " ." is a blank line.
+Description: This allows you to connect your OSMC device as a TV tuner.
+ This installs a TVHeadend server on your device which brings live TV and
+ PVR capabilities. A web interface is available on port 9981 and the
+ default username and password are both osmc.
+#
+# ---- App Store fields --------------------------------------------------------
+#
+# Marks the package as an App Store app. 1 is the version of this field set;
+# the store skips apps written for a newer one.
+OSMC-App: 1
+# Name shown in the App Store.
+OSMC-App-Name: TVHeadend Server
+# Date of the last change, YYYY-MM-DD. pre-commit sets it whenever Version
+# changes, so there is no need to edit it by hand.
+OSMC-App-Updated: 2026-12-02
+# Who maintains the app, shown in the store.
+OSMC-App-Maintained-By: OSMC
+# Devices that show this app, space separated, as in osmcdev= on the kernel
+# command line. Leave out to show the app on every device.
+#OSMC-App-Devices: vero3 vero5
+# Icon shown in the store: a full https:// URL, normally on download.osmc.tv.
+# The store checks the image against that server's own checksum (the URL with
+# ?sha256 appended), so no hash needs keeping here.
+#OSMC-App-Icon: https://download.osmc.tv/apps/icons/tvheadend-app-osmc.png
+# Optional, normally left out: from this date the store stops offering the app
+# for new installs. Anyone who has it installed still sees it.
+#OSMC-App-Expires: YYYY-MM-DD
