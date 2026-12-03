@@ -4,6 +4,11 @@
 DPkg::Pre-Install-Pkgs { "/usr/lib/osmc/app-provenance || true"; };
 DPkg::Tools::Options::/usr/lib/osmc/app-provenance::Version "3";
 
+// Note when the package lists were last updated successfully, by anything:
+// the update service, My OSMC or apt on the command line. The App Store reads
+// this file's time to decide whether its list needs refreshing first.
+APT::Update::Post-Invoke-Success { "mkdir -p /var/lib/osmc && touch /var/lib/osmc/apt-lists-updated || true"; };
+
 // Keys whose signature on a repository's InRelease makes its apps official,
 // by primary-key fingerprint, so where the key file lives does not matter.
 // A signature from any one of them is enough: list each key a repository is
