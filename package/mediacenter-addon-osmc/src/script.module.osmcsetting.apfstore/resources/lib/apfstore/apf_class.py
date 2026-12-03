@@ -124,7 +124,7 @@ class APFListItem(xbmcgui.ListItem):
         """
 
         if self.iconhash == 'NA':
-            return os.path.join(self.skin_media_folder, 'osmc_osmclogo.png')
+            return os.path.join(self.skin_media_folder, 'osmc_logo.png')
 
         icon_name = icon_url.split('/')[-1]
 
@@ -140,7 +140,7 @@ class APFListItem(xbmcgui.ListItem):
 
         else:
 
-            current_icon = os.path.join(self.skin_media_folder, 'osmc_osmclogo.png')
+            current_icon = os.path.join(self.skin_media_folder, 'osmc_logo.png')
 
         log('current icon = %s' % current_icon)
 
