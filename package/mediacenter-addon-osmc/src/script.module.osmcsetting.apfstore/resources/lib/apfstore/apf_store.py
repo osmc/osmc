@@ -10,7 +10,6 @@
 
 import json
 import os
-import shutil
 import socket
 import subprocess
 import threading
@@ -18,8 +17,6 @@ import time
 import traceback
 from contextlib import closing
 from io import open
-
-import requests
 
 import xbmcaddon
 import xbmcgui
@@ -29,14 +26,10 @@ from osmccommon.osmc_logging import StandardLogger
 from osmccommon.osmc_logging import clog
 
 from . import apf_apt
+from .apf_icons import IconCache
 from .apf_class import APFListItem
 from .apf_gui import APFGui
 from .apf_gui import LISTS_PROPERTY
-
-try:
-    import queue as Queue
-except ImportError:
-    import Queue
 
 ADDON_ID = "script.module.osmcsetting.apfstore"
 ADDON_DATA = xbmcvfs.translatePath('special://userdata/addon_data/%s/' % ADDON_ID)
@@ -56,6 +49,8 @@ class APFStore(object):
 
         self._addon = addon
         self._lang = None
+        self.icons = IconCache(os.path.join(ADDON_DATA, 'icons'))
+        self.icon_lock = threading.Lock()
 
         # do not proceed if the version is alpha
         if self.check_for_unsupported_version() == 'alpha':
@@ -162,51 +157,33 @@ class APFStore(object):
         apf_dict = {}
         for app in apps:
             app['addon'] = self.addon
+            app['icon_path'] = self.icons.cached(app['iconurl'])
             apf_dict[app['id']] = APFListItem().populate(app)
 
         return apf_dict
 
     @clog(logger=log)
     def retrieve_icons(self):
+        """ Fetch the apps' icons in the background (see apf_icons) """
+        thread = threading.Thread(target=self.fetch_icons, args=(list(self.apf_dict.values()),))
+        thread.daemon = True
+        thread.start()
 
-        thread_queue = Queue.Queue()
+    def fetch_icons(self, apps):
+        # one at a time, also across a reload of the list
+        with self.icon_lock:
+            for apf in apps:
+                if not apf.iconurl:
+                    continue
+                try:
+                    path = self.icons.fetch(apf.iconurl)
+                except Exception as e:
+                    log('No icon for %s from %s: %s' % (apf.id, apf.iconurl, e))
+                    continue
+                if path and path != apf.current_icon:
+                    apf.set_icon(path)
 
-        for ident, apf in self.apf_dict.items():
-
-            if apf.retrieve_icon:
-                thread_queue.put(apf)
-
-        t = threading.Thread(target=self.grab_icon_from_sam, args=(thread_queue,))
-        t.daemon = True
-        t.start()
-
-    @clog(logger=log)
-    def grab_icon_from_sam(self, thread_queue):
-
-        while True:
-
-            try:
-                # grabs the item from the queue
-                # the get BLOCKS and waits 1 second before throwing a Queue Empty error
-                q_item = thread_queue.get(True, 1)
-
-                thread_queue.task_done()
-
-                # download the icon and save it in ADDON_DATA
-                response = requests.get(q_item.iconurl, stream=True)
-
-                icon_name = q_item.iconurl.split('/')[-1]
-
-                with open(os.path.join(ADDON_DATA, icon_name), 'wb') as out_file:
-                    shutil.copyfileobj(response.raw, out_file)
-
-                del response
-
-                q_item.refresh_icon()
-
-            except Queue.Empty:
-                log('Queue.Empty error')
-                break
+            self.icons.prune({apf.iconurl for apf in apps if apf.iconurl})
 
     @clog(logger=log)
     def touch_addon_data_folder(self):

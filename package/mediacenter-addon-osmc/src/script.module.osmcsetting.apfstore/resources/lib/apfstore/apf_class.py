@@ -8,16 +8,13 @@
     See LICENSES/GPL-2.0-or-later for more information.
 """
 
-import hashlib
 import os
-from io import open
 
 import xbmcaddon
 import xbmcgui
 import xbmcvfs
 from osmccommon.osmc_language import LangRetriever
 from osmccommon.osmc_logging import StandardLogger
-from osmccommon.osmc_logging import clog
 
 ADDON_ID = "script.module.osmcsetting.apfstore"
 ADDON_DATA = xbmcvfs.translatePath('special://userdata/addon_data/%s/' % ADDON_ID)
@@ -42,10 +39,8 @@ class APFListItem(xbmcgui.ListItem):
         self.maintainedby = ''
         self.version = ''
         self.lastupdated = ''
-        self.iconurl = '/none'
-        self.iconhash = 0
-        self.retrieve_icon = False
-        self.current_icon = self.iconurl
+        self.iconurl = ''
+        self.current_icon = ''
 
         self.installed = False
         self.status = 'installable'
@@ -61,12 +56,13 @@ class APFListItem(xbmcgui.ListItem):
         self.maintainedby = data.get('maintained-by', '')
         self.version = data.get('version', '')
         self.lastupdated = data.get('lastupdated', '')
-        self.iconurl = data.get('iconurl') or '/none'
-        self.iconhash = data.get('iconhash', 'NA')
-        self.retrieve_icon = False
-        self.current_icon = self.check_icon(self.iconurl)
-
         self._addon = data.get('addon', None)
+
+        # the store fetches icons in the background; meanwhile show the copy
+        # kept from last time, or the OSMC logo
+        self.iconurl = data.get('iconurl', '')
+        self.current_icon = data.get('icon_path') or \
+            os.path.join(self.skin_media_folder, 'osmc_logo.png')
 
         self.installed = False
         self.status = data.get('status', 'installable')
@@ -139,50 +135,9 @@ class APFListItem(xbmcgui.ListItem):
             self.installed = True
             self.setLabel2(self.lang(32005))
 
-    def refresh_icon(self):
-        self.current_icon = self.check_icon(self.iconurl)
+    def set_icon(self, path):
+        """ Show the icon at path: one apf_icons has fetched and checked """
+        self.current_icon = path
         self.setArt({
             'icon': self.current_icon
         })
-
-    @clog(logger=log)
-    def check_icon(self, icon_url):
-        """ Checks the addon data folder for the icon,
-                if not found, check for an icon stored in the addon/media folder,
-                    if not found there, mark the new icon for download by Main in a different thread,
-                    use default substitute in the meantime
-                if found, check the hash matches, if not mark new icon for download by Main in another thread,
-                    use existing in meantime
-        """
-
-        if self.iconhash == 'NA':
-            return os.path.join(self.skin_media_folder, 'osmc_logo.png')
-
-        icon_name = icon_url.split('/')[-1]
-
-        if os.path.isfile(os.path.join(ADDON_DATA, icon_name)):
-            # check userdata folder
-
-            current_icon = os.path.join(ADDON_DATA, icon_name)
-
-        elif os.path.isfile(os.path.join(self.skin_media_folder, icon_name)):
-            # check addon art folder
-
-            current_icon = os.path.join(self.skin_media_folder, icon_name)
-
-        else:
-
-            current_icon = os.path.join(self.skin_media_folder, 'osmc_logo.png')
-
-        log('current icon = %s' % current_icon)
-
-        # get the hash
-        with open(current_icon, 'rb') as open_file:
-            icon_image = open_file.read()
-
-        icon_hash = hashlib.md5(icon_image).hexdigest()
-
-        if icon_hash != self.iconhash:
-            self.retrieve_icon = True
-
-        return current_icon

@@ -8,4 +8,4 @@
     See LICENSES/GPL-2.0-or-later for more information.
 """
 
-__all__ = ['apf_apt', 'apf_class', 'apf_gui', 'apf_store', 'osmc']
+__all__ = ['apf_apt', 'apf_class', 'apf_gui', 'apf_icons', 'apf_store', 'osmc']
