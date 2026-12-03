@@ -407,9 +407,15 @@ then
 	popd
 	cp -ar patches/resource.language.*/ ${out}/usr/share/kodi/addons/
 	rm -rf ${out}/usr/share/kodi/addons/service.*.versioncheck
-	mkdir -p files-debug/usr/lib/kodi
-	cp -ar ${out}/usr/lib/kodi/kodi.bin files-debug/usr/lib/kodi/kodi.bin
+	BUILD_ID=$(readelf -n ${out}/usr/lib/kodi/kodi.bin 2>/dev/null | awk '/Build ID:/ {print $3}')
+	if [ -z "$BUILD_ID" ]; then echo "kodi.bin has no build ID" && exit 1; fi
+	DEBUG_FILE="usr/lib/debug/.build-id/${BUILD_ID:0:2}/${BUILD_ID:2}.debug"
+	mkdir -p files-debug/${DEBUG_FILE%/*}
+	objcopy --only-keep-debug ${out}/usr/lib/kodi/kodi.bin files-debug/${DEBUG_FILE}
+	if [ $? != 0 ]; then echo "Extracting debug information from kodi.bin failed" && exit 1; fi
 	strip -s ${out}/usr/lib/kodi/kodi.bin
+	echo "Debug information for this kodi.bin is in files-debug/${DEBUG_FILE}"
+	echo "To use it with this kodi.bin outside the debug package, copy it to /${DEBUG_FILE}"
 	COMMON_DEPENDS="niceprioritypolicy-osmc, mediacenter-send-osmc, libssh-4, libavahi-client3, python3, python-is-python3, python3-pil, python3-unidecode, libpython3.9, libsmbclient, samba-common-bin, libjpeg62-turbo, libsqlite3-0, libtinyxml2.6.2v5, libtinyxml2-8, libmad0, libmicrohttpd12, libyajl2, libmariadb3, libasound2, libxml2, liblzo2-2, libxslt1.1, libpng16-16, libsamplerate0, libtag1v5-vanilla, libfribidi0, libgif7, libcdio19, libpcrecpp0v5, libfreetype6, libvorbis0a, libvorbisenc2, libcurl4, libssl1.1, libplist3, avahi-daemon, policykit-1, mediacenter-addon-osmc (>= 3.0.39), mediacenter-skin-osmc, mediacenter-addon-globalsearch-osmc, libcrossguid0, libcap2-bin, libfstrcmp0, libxkbcommon0, libinput10, xz-utils, libiso9660-11, libnss3, libnspr4, libnfs13, libass9, libunistring2, libatomic1, libfmt7, libudfread0, libspdlog1, libdisplay-info1"
 	test "$1" == rbp2 && echo "Depends: ${COMMON_DEPENDS}, rbp2-libcec-osmc, armv7-librtmp-osmc, armv7-libshairplay-osmc, armv7-libbluray-osmc, armv7-libsqlite-osmc, rbp-userland-osmc, armv7-splash-osmc, rbp2-mesa-osmc, libdrm2" >> files/DEBIAN/control
 	test "$1" == rbp4 && echo "Depends: ${COMMON_DEPENDS}, rbp2-libcec-osmc, armv7-librtmp-osmc, armv7-libshairplay-osmc, armv7-libbluray-osmc, armv7-libsqlite-osmc, rbp-userland-osmc, armv7-splash-osmc, rbp2-mesa-osmc, libdrm2" >> files/DEBIAN/control
