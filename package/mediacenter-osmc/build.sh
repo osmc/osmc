@@ -346,8 +346,8 @@ then
 	ADDONS_IMAGE_DECODERS="imagedecoder.heif imagedecoder.mpo imagedecoder.raw"
 	ALL="${ADDONS_AUDIO_DECODERS} ${ADDONS_AUDIO_ENCODERS} ${ADDONS_INPUTSTREAM} ${ADDONS_PERIPHERAL} ${ADDONS_PVR} ${ADDONS_SCREENSAVERS} ${ADDONS_VFS} ${ADDONS_VISUALIZATIONS} ${ADDONS_GAME} ${ADDONS_IMAGE_DECODERS}"
 	COMPFLAGS+=" -fPIE -fPIC "
-	echo "set (CMAKE_C_FLAGS \"${COMPFLAGS}\")" >> ../Toolchain.mk
-        echo "set (CMAKE_CXX_FLAGS \"${COMPFLAGS}\")" >> ../Toolchain.mk
+	echo "set (CMAKE_C_FLAGS \"${COMPFLAGS} -funwind-tables\")" >> ../Toolchain.mk
+        echo "set (CMAKE_CXX_FLAGS \"${COMPFLAGS} -funwind-tables\")" >> ../Toolchain.mk
         echo "set (CMAKE_LD_FLAGS \"${COMPFLAGS}\")" >> ../Toolchain.mk
 	## Don't enable this unless you know what you are doing
         # echo "set(BUILD_SHARED_LIBS 1)" >> ../Toolchain.mk
