@@ -1,62 +1,105 @@
 #!/bin/sh
 #
-# Strip build artefacts that dpkg-deb writes back into DEBIAN/control.
+# Strip build artefacts that dpkg-deb and the build scripts write back into
+# DEBIAN/control, before they are committed.
 #
-# Two rules, because the right one differs per field:
-#
-#   Installed-Size   dpkg-deb output, never hand-authored. Stripped from every
+#   Installed-Size   dpkg-deb output, never hand-authored. Removed from every
 #                    staged control file.
-#   Package          expanded at build time for packages that call
-#   Architecture     fix_arch_ctl (udisks-osmc -> armv7-udisks-osmc,
-#   Depends          Architecture: armhf). Stripped only for those, because
-#                    'Architecture: all' elsewhere is hand-written and correct.
+#   Package          written at build time for packages that call fix_arch_ctl
+#   Architecture     (udisks-osmc -> armv7-udisks-osmc, Architecture: armhf).
+#                    Removed only from files, files-dev and the variants their
+#                    build.sh passes to fix_arch_ctl, because 'Architecture:
+#                    all' elsewhere is hand-written and correct, and so are
+#                    both lines in bluez-osmc's files-trans.
+#   Depends          some of those build.sh append one, but many packages
+#                    (bluez-osmc, connman-osmc, tvheadend-app-osmc, ...) keep a
+#                    hand-written one. A build appends its lines at the end,
+#                    after its Package line, so a Depends line is only removed
+#                    if it comes after that line and is beyond the number of
+#                    Depends lines already committed.
 #
-# Only staged packages are touched. The loop used to run over every package in
-# the tree, which with the git add below would have swept a control file into a
-# commit that had nothing to do with it.
+# Decisions are made on what is staged, and only staged control files are
+# looked at. A file is edited only when it has no unstaged changes: the edit has
+# to be staged with git add, which would sweep unrelated work into the commit.
+# If a file needs tidying but has unstaged changes, nothing is touched and the
+# commit stops with the reason.
 
-fixpkg()
+blocked=""
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+# variants a package's build.sh runs through fix_arch_ctl, plus files/files-dev
+arch_variants()
 {
-	# anchored: an unanchored /Package/d also deletes a Description that
-	# happens to mention the word
-	sed -i '/^Package:/d;/^Architecture:/d;/^Depends:/d;/^Installed-Size:/d' \
-		"$1/$2/DEBIAN/control"
-	git add "$1/$2/DEBIAN/control"
+	echo files files-dev
+	sed -n 's|.*fix_arch_ctl "\{0,1\}\([A-Za-z0-9_-]*\)/DEBIAN/control.*|\1|p' \
+		"package/$1/build.sh" 2>/dev/null
 }
 
-staged_packages=$(git diff --cached --name-only --diff-filter=ACM -- package/ \
-			| cut -d/ -f2 | sort -u)
+# remove build-injected Package/Architecture/Depends (see above) from $2,
+# comparing with the committed file $1
+strip_injected()
+{
+	awk '
+		FNR == 1 { file++ }
+		file == 1 { if (/^Depends:/) keep++; next }
+		file == 2 { if (/^Package:/) lastpkg = FNR; next }
+		/^[ \t]/ { if (!drop) print; next }
+		{ drop = 0 }
+		/^(Package|Architecture):/ { drop = 1; next }
+		/^Depends:/ && ++seen > keep && FNR > lastpkg { drop = 1; next }
+		{ print }
+	' "$1" "$2" "$2"
+}
 
-for package in $staged_packages
-do
-	grep -q fix_arch_ctl "package/$package/build.sh" > /dev/null 2>&1 || continue
-
-	for variant in files files-dev
-	do
-		ctl="package/$package/$variant/DEBIAN/control"
-		[ -f "$ctl" ] || continue
-
-		if grep -q '^Package:' "$ctl"
-		then
-			echo "Removing build-injected fields from $ctl"
-			fixpkg "package/$package" "$variant"
-		fi
-	done
-done
-
-# Installed-Size applies to every package, however it is built. Done over
-# staged paths so files, files-dev and any future variant are covered without
-# a list.
-for ctl in $(git diff --cached --name-only --diff-filter=ACM | grep 'DEBIAN/control$')
+for ctl in $(git diff --cached --name-only --diff-filter=ACMR | grep 'DEBIAN/control$')
 do
 	[ -f "$ctl" ] || continue
+	git show ":$ctl" > "$tmp/staged"
+	{ echo '#'; git show "HEAD:$ctl" 2>/dev/null; } > "$tmp/committed"
+	cp "$tmp/staged" "$tmp/new"
+	fixes=""
 
-	if grep -q '^Installed-Size:' "$ctl"
+	package=$(echo "$ctl" | cut -d/ -f2)
+	variant=$(echo "$ctl" | cut -d/ -f3)
+	if [ "$(echo "$ctl" | cut -d/ -f1)" = package ] && \
+	   grep -q fix_arch_ctl "package/$package/build.sh" 2>/dev/null && \
+	   arch_variants "$package" | tr ' ' '\n' | grep -qx "$variant" && \
+	   grep -q '^Package:' "$tmp/new"
 	then
-		sed -i '/^Installed-Size:/d' "$ctl"
-		git add "$ctl"
-		echo "Removed Installed-Size from $ctl (dpkg-deb build artefact)"
+		strip_injected "$tmp/committed" "$tmp/new" > "$tmp/out" && mv "$tmp/out" "$tmp/new"
+		fixes="$fixes, removed build-injected Package/Architecture/Depends"
 	fi
+
+	if grep -q '^Installed-Size:' "$tmp/new"
+	then
+		sed -i '/^Installed-Size:/d' "$tmp/new"
+		fixes="$fixes, removed Installed-Size"
+	fi
+
+	cmp -s "$tmp/staged" "$tmp/new" && continue
+	fixes=${fixes#, }
+
+	if ! git diff --quiet -- "$ctl"
+	then
+		blocked="$blocked
+  $ctl: $fixes"
+		continue
+	fi
+
+	cat "$tmp/new" > "$ctl"
+	git add "$ctl"
+	echo "Tidied $ctl: $fixes"
 done
+
+if [ -n "$blocked" ]
+then
+	echo "Commit stopped. These control files need the changes shown, but also"
+	echo "have unstaged changes that making them would sweep into this commit:$blocked"
+	echo
+	echo "Stage or stash the other changes in them and commit again, or commit"
+	echo "with --no-verify to skip this check."
+	exit 1
+fi
 
 exit 0
