@@ -41,6 +41,7 @@ then
 	handle_dep "cvs"
 	handle_dep "default-jre-headless"
 	handle_dep "gawk"
+	handle_dep "gdb"
 	handle_dep "gdc"
 	handle_dep "gettext"
 	handle_dep "gperf"
@@ -413,6 +414,8 @@ then
 	mkdir -p files-debug/${DEBUG_FILE%/*}
 	objcopy --only-keep-debug ${out}/usr/lib/kodi/kodi.bin files-debug/${DEBUG_FILE}
 	if [ $? != 0 ]; then echo "Extracting debug information from kodi.bin failed" && exit 1; fi
+	gdb-add-index files-debug/${DEBUG_FILE} && objcopy --set-section-alignment .gdb_index=4 files-debug/${DEBUG_FILE}
+	if [ $? != 0 ]; then echo "Adding gdb index to kodi.bin's debug information failed" && exit 1; fi
 	strip -s ${out}/usr/lib/kodi/kodi.bin
 	echo "Debug information for this kodi.bin is in files-debug/${DEBUG_FILE}"
 	echo "To use it with this kodi.bin outside the debug package, copy it to /${DEBUG_FILE}"
