@@ -71,7 +71,10 @@ verify_action
 
 # Performing chroot operation
 chroot ${DIR} mount -t proc proc /proc
+# The 2014 key signs the Buster and Bullseye suites; OSMC repository 031226 signs Trixie on.
+# OSMC remove on Trixie release
 add_apt_key_gpg "${DIR}" "https://apt.osmc.tv/osmc_repository.gpg" "osmc_repository.gpg"
+add_apt_key_gpg "${DIR}" "https://apt.osmc.tv/osmc_repository_031226.gpg" "osmc_repository_031226.gpg"
 echo -e "Updating sources"
 chroot ${DIR} apt-get update
 verify_action
