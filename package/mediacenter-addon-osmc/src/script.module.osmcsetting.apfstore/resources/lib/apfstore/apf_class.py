@@ -49,6 +49,9 @@ class APFListItem(xbmcgui.ListItem):
 
         self.installed = False
         self.status = 'installable'
+        self.official = False
+        self.installed_official = None
+        self.repo_site = ''
 
     def populate(self, data):
         self.id = data.get('id', 'none')
@@ -67,6 +70,9 @@ class APFListItem(xbmcgui.ListItem):
 
         self.installed = False
         self.status = data.get('status', 'installable')
+        self.official = data.get('official', False)
+        self.installed_official = data.get('installed_official')
+        self.repo_site = data.get('repo_site') or ''
 
         self.setLabel(self.name)
         self.setProperty('Addon.Description', self.longdesc)
@@ -80,6 +86,11 @@ class APFListItem(xbmcgui.ListItem):
         # installed, with or without an update waiting, or gone from every repository
         if self.status != 'installable':
             self.set_installed(True)
+
+        # before it is installed, warn about an app from a repository that is
+        # not signed by an OSMC key
+        elif not self.official:
+            self.setLabel2(self.lang(32031))
 
         return self
 
@@ -101,6 +112,27 @@ class APFListItem(xbmcgui.ListItem):
             retriever = LangRetriever(self.addon)
             self._lang = retriever.lang
         return self._lang(value)
+
+    def source(self):
+        """ Where the app comes from, for its info page.
+
+            Installed: where the installed version came from, as the app-provenance
+            hook recorded it; "Unverified" if there is no record (installed before
+            the hook reached the device, in the same upgrade that brought it, or
+            with dpkg -i). Not installed: the repository offering it.
+        """
+        if self.installed:
+            if self.installed_official is True:
+                return self.lang(32028)
+            if self.installed_official is False:
+                return self.lang(32029)
+            return self.lang(32030)
+
+        if self.official:
+            return self.lang(32026)
+        if self.repo_site:
+            return self.lang(32027) % self.repo_site
+        return self.lang(32031)
 
     def set_installed(self, status):
         if status is True:

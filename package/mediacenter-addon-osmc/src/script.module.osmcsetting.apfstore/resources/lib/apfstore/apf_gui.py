@@ -186,6 +186,7 @@ class AddonInfoGui(xbmcgui.WindowXMLDialog):
     50005	LastUpdated
     50006	Icon
     50007	Name
+    50008	Source
     """
 
     def __init__(self, strXMLname, strFallbackPath, strDefaultName, sel_item, addon=None):
@@ -206,6 +207,7 @@ class AddonInfoGui(xbmcgui.WindowXMLDialog):
         self.getControl(50005).setLabel(self.sel_item.lastupdated)
         self.getControl(50006).setImage(self.sel_item.current_icon, True)
         self.getControl(50007).setLabel(self.sel_item.name)
+        self.getControl(50008).setLabel(self.sel_item.source())
 
         if self.sel_item.installed:
             self.getControl(6).setLabel(self.lang(32004))
