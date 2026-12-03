@@ -25,7 +25,10 @@ import tempfile
 
 import apt_pkg
 
-DEFAULT_KEYS = ('87356F38CC1553D23E8AE1E1553B25A766C762CC',)  # OSMC repository key (2014)
+DEFAULT_KEYS = (
+    '87356F38CC1553D23E8AE1E1553B25A766C762CC',  # 2014 key: Buster and Bullseye suites
+    'AE502AF5179875F7B121B0253ACCB553B83EB02A',  # OSMC repository 031226: Trixie on
+)
 
 SQV = '/usr/bin/sqv'  # where APT runs it from
 # Where APT's sqv method looks for its crypto policy, in order (apt methods/sqv.cc):

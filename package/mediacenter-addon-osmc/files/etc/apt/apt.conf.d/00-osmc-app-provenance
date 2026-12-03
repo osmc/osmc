@@ -9,4 +9,7 @@ DPkg::Tools::Options::/usr/lib/osmc/app-provenance::Version "3";
 // A signature from any one of them is enough: list each key a repository is
 // signed with (the Bullseye key, the Trixie key, ...), and keep a key listed
 // while any repository is still signed with it.
-OSMC::Apps::Official-Keys { "87356F38CC1553D23E8AE1E1553B25A766C762CC"; };
+OSMC::Apps::Official-Keys {
+	"87356F38CC1553D23E8AE1E1553B25A766C762CC";	// 2014 key: Buster and Bullseye suites
+	"AE502AF5179875F7B121B0253ACCB553B83EB02A";	// OSMC repository 031226: Trixie on
+};
