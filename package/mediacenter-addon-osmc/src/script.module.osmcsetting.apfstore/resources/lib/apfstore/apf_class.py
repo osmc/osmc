@@ -24,28 +24,9 @@ ADDON_DATA = xbmcvfs.translatePath('special://userdata/addon_data/%s/' % ADDON_I
 
 log = StandardLogger(ADDON_ID, os.path.basename(__file__)).log
 
-"""
-=========================
-APF JSON STRUCTURE
-=========================
-
-{
-   "application": [
-       {
-           "id": "ssh-app-osmc",
-           "name": "SSH Server",
-           "shortdesc": "This allows you to connect to your OSMC device via SSH",
-           "longdesc": "This installs an OpenSSH server on your OSMC device allowing you to log in to your device remotely as well as transfer files via SCP.",
-           "maintained-by": "OSMC",
-           "version": "1.0.0",
-           "lastupdated": "2015-01-23",
-       }
-   ]
-}
-"""
-
 
 class APFListItem(xbmcgui.ListItem):
+    """ One app in the App Store, filled from a dict as apf_apt.list_apps() gives it """
 
     def __init__(self):
         super(APFListItem, self).__init__(offscreen=True)
@@ -67,6 +48,7 @@ class APFListItem(xbmcgui.ListItem):
         self.current_icon = self.iconurl
 
         self.installed = False
+        self.status = 'installable'
 
     def populate(self, data):
         self.id = data.get('id', 'none')
@@ -76,14 +58,15 @@ class APFListItem(xbmcgui.ListItem):
         self.maintainedby = data.get('maintained-by', '')
         self.version = data.get('version', '')
         self.lastupdated = data.get('lastupdated', '')
-        self.iconurl = data.get('iconurl', '/none')
-        self.iconhash = data.get('iconhash', 0)
+        self.iconurl = data.get('iconurl') or '/none'
+        self.iconhash = data.get('iconhash', 'NA')
         self.retrieve_icon = False
         self.current_icon = self.check_icon(self.iconurl)
 
         self._addon = data.get('addon', None)
 
         self.installed = False
+        self.status = data.get('status', 'installable')
 
         self.setLabel(self.name)
         self.setProperty('Addon.Description', self.longdesc)
@@ -93,6 +76,10 @@ class APFListItem(xbmcgui.ListItem):
         self.setArt({
             'icon': self.current_icon
         })
+
+        # installed, with or without an update waiting, or gone from every repository
+        if self.status != 'installable':
+            self.set_installed(True)
 
         return self
 
