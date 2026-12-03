@@ -57,6 +57,7 @@ class APFStore(object):
             return
 
         self.touch_addon_data_folder()
+        self.forget_old_settings()
 
         try:
             apps = apf_apt.list_apps(apf_apt.device_from_cmdline())
@@ -184,6 +185,21 @@ class APFStore(object):
                     apf.set_icon(path)
 
             self.icons.prune({apf.iconurl for apf in apps if apf.iconurl})
+
+    @staticmethod
+    def forget_old_settings():
+        """ Earlier versions kept the download.osmc.tv list in hidden settings
+            (json_cache, json_lastupdated, install_status_cache). The store has
+            no settings now, so delete the file Kodi kept them in. """
+        path = os.path.join(ADDON_DATA, 'settings.xml')
+        try:
+            with open(path, encoding='utf-8') as f:
+                if 'json_cache' not in f.read():
+                    return
+            os.remove(path)
+            log('Deleted the old App Store settings')
+        except (OSError, ValueError):
+            pass
 
     @clog(logger=log)
     def touch_addon_data_folder(self):
