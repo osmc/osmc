@@ -11,8 +11,10 @@
 import json
 import os
 import socket
+import threading
 from contextlib import closing
 
+import xbmc
 import xbmcaddon
 import xbmcgui
 from osmccommon.osmc_language import LangRetriever
@@ -23,14 +25,27 @@ ADDON_ID = "script.module.osmcsetting.apfstore"
 
 log = StandardLogger(ADDON_ID, os.path.basename(__file__)).log
 
+# Home window property through which the update service reports the background
+# refresh of the package lists: the store sets 'requested', the service then
+# 'updating', and 'updated' or 'failed' when it is done (see service_entry.py)
+LISTS_PROPERTY = 'OSMC_apfstore_lists'
+REFRESHING = ('requested', 'updating')
+
 
 class APFGui(xbmcgui.WindowXMLDialog):
 
-    def __init__(self, strXMLname, strFallbackPath, strDefaultName, apf_dict, addon=None):
+    def __init__(self, strXMLname, strFallbackPath, strDefaultName, apf_dict, addon=None,
+                 reload_apps=None):
         super(APFGui, self).__init__(xmlFilename=strXMLname,
                                      scriptPath=strFallbackPath,
                                      defaultSkin=strDefaultName)
         self.apf_dict = apf_dict
+
+        # reads the apps again once a background refresh of the lists is done
+        self.reload_apps = reload_apps
+        self.lock = threading.Lock()
+        self.watching = False
+        self.closing = False
 
         self._addon = addon
         self._lang = None
@@ -56,6 +71,69 @@ class APFGui(xbmcgui.WindowXMLDialog):
             self.getControl(50).setVisible(False)
         except:
             pass
+
+        self.check_action_dict()
+
+        # the package lists are being refreshed in the background: show the
+        # apps as they are now when that is done
+        if self.reload_apps and not self.watching and \
+                xbmcgui.Window(10000).getProperty(LISTS_PROPERTY) in REFRESHING:
+            self.watching = True
+            thread = threading.Thread(target=self.wait_for_refresh)
+            thread.daemon = True
+            thread.start()
+
+    def wait_for_refresh(self, timeout=300):
+        home = xbmcgui.Window(10000)
+        monitor = xbmc.Monitor()
+        waited = 0.0
+        state = home.getProperty(LISTS_PROPERTY)
+
+        while state in REFRESHING:
+            if self.closing:
+                return
+
+            if waited >= timeout:
+                # no answer from the update service: stop showing "Checking..."
+                log('No answer about the package list refresh after %ss' % timeout)
+                home.setProperty(LISTS_PROPERTY, 'failed')
+                return
+
+            if monitor.waitForAbort(0.5):
+                return
+
+            waited += 0.5
+            state = home.getProperty(LISTS_PROPERTY)
+
+        if state != 'updated' or self.closing:
+            return
+
+        apf_dict = self.reload_apps()
+        if apf_dict is not None and not self.closing:
+            self.show_apps(apf_dict)
+
+    @clog(logger=log)
+    def show_apps(self, apf_dict):
+        """ Replace the list with apf_dict, keeping the selected app selected """
+        with self.lock:
+            position = self.list_control.getSelectedPosition()
+            selected = self.apf_order_list[position] \
+                if 0 <= position < len(self.apf_order_list) else None
+
+            order = list(apf_dict.keys())
+            self.list_control.reset()
+            for key in order:
+                self.list_control.addItem(apf_dict[key])
+
+            self.apf_dict = apf_dict
+            self.apf_order_list = order
+
+            if selected in apf_dict:
+                self.list_control.selectItem(order.index(selected))
+
+            # forget installs or removals chosen for apps that have gone
+            for app_id in [key for key in self.action_dict if key not in apf_dict]:
+                del self.action_dict[app_id]
 
         self.check_action_dict()
 
@@ -118,8 +196,9 @@ class APFGui(xbmcgui.WindowXMLDialog):
         if controlID == 500:
             container = self.getControl(500)
 
-            sel_pos = container.getSelectedPosition()
-            sel_item = self.apf_dict[self.apf_order_list[sel_pos]]
+            with self.lock:
+                sel_pos = container.getSelectedPosition()
+                sel_item = self.apf_dict[self.apf_order_list[sel_pos]]
 
             xml = "APFAddonInfo_720OSMC.xml" \
                 if xbmcgui.Window(10000).getProperty("SkinHeight") == '720' \

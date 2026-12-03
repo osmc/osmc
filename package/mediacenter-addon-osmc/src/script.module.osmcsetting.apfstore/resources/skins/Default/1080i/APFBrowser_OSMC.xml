@@ -23,6 +23,20 @@
 			<height>50</height>
 			<texture>logo.png</texture>
 		</control>
+
+		<!-- Shown while the package lists refresh in the background -->
+		<control id="70" type="label">
+			<left>190</left>
+			<top>105</top>
+			<width>330</width>
+			<height>50</height>
+			<aligny>center</aligny>
+			<font>osmc_addon_XSmall</font>
+			<label>$ADDON[script.module.osmcsetting.apfstore 32032]</label>
+			<textcolor>66ffffff</textcolor>
+			<shadowcolor>44000000</shadowcolor>
+			<visible>String.IsEqual(Window(Home).Property(OSMC_apfstore_lists),requested) | String.IsEqual(Window(Home).Property(OSMC_apfstore_lists),updating)</visible>
+		</control>
 		
 		<!-- App image -->
 		<control type="image">
