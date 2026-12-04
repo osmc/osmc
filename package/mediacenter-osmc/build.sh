@@ -159,7 +159,7 @@ then
 	VERSION_DBG=$(grep Version ${out}/DEBIAN/control)
 	VERSION_NUM=$(echo $VERSION_DBG | awk {'print $2'})
 	echo $VERSION_DBG >> files-debug/DEBIAN/control
-	echo "Depends: ${1}-mediacenter-osmc (=${VERSION_NUM})" >> files-debug/DEBIAN/control
+	echo "Depends: ${1}-mediacenter-osmc (=${VERSION_NUM}), gdb" >> files-debug/DEBIAN/control
 	pushd src/xbmc-*
 	install_patch "../../patches" "all"
 	cp -ar ../../patches/resource.language.*/ addons/
@@ -420,6 +420,8 @@ then
 	strip -s ${out}/usr/lib/kodi/kodi.bin
 	echo "Debug information for this kodi.bin is in files-debug/${DEBUG_FILE}"
 	echo "To use it with this kodi.bin outside the debug package, copy it to /${DEBUG_FILE}"
+	install -D -m 755 patches/debug-crashlog files-debug/usr/lib/kodi/kodi-crashlog
+	install -D -m 644 patches/debug-sysctl.conf files-debug/usr/lib/sysctl.d/90-mediacenter-debug-osmc.conf
 	COMMON_DEPENDS="niceprioritypolicy-osmc, mediacenter-send-osmc, libssh-4, libavahi-client3, python3, python-is-python3, python3-pil, python3-unidecode, libpython3.9, libsmbclient, samba-common-bin, libjpeg62-turbo, libsqlite3-0, libtinyxml2.6.2v5, libtinyxml2-8, libmad0, libmicrohttpd12, libyajl2, libmariadb3, libasound2, libxml2, liblzo2-2, libxslt1.1, libpng16-16, libsamplerate0, libtag1v5-vanilla, libfribidi0, libgif7, libcdio19, libpcrecpp0v5, libfreetype6, libvorbis0a, libvorbisenc2, libcurl4, libssl1.1, libplist3, avahi-daemon, policykit-1, mediacenter-addon-osmc (>= 3.0.39), mediacenter-skin-osmc, mediacenter-addon-globalsearch-osmc, libcrossguid0, libcap2-bin, libfstrcmp0, libxkbcommon0, libinput10, xz-utils, libiso9660-11, libnss3, libnspr4, libnfs13, libass9, libunistring2, libatomic1, libfmt7, libudfread0, libspdlog1, libdisplay-info1"
 	test "$1" == rbp2 && echo "Depends: ${COMMON_DEPENDS}, rbp2-libcec-osmc, armv7-librtmp-osmc, armv7-libshairplay-osmc, armv7-libbluray-osmc, armv7-libsqlite-osmc, rbp-userland-osmc, armv7-splash-osmc, rbp2-mesa-osmc, libdrm2" >> files/DEBIAN/control
 	test "$1" == rbp4 && echo "Depends: ${COMMON_DEPENDS}, rbp2-libcec-osmc, armv7-librtmp-osmc, armv7-libshairplay-osmc, armv7-libbluray-osmc, armv7-libsqlite-osmc, rbp-userland-osmc, armv7-splash-osmc, rbp2-mesa-osmc, libdrm2" >> files/DEBIAN/control

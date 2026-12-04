@@ -1,0 +1,10 @@
+#!/bin/bash
+
+if [ "$1" = "remove" ]; then
+	# The crash log helper is gone: restore the default core dump settings
+	sysctl -q -w kernel.core_pattern=core fs.suid_dumpable=0
+	sysctl -q --system >/dev/null
+	# Saved cores and crash logs are of no use without the debug information
+	rm -f /var/tmp/kodi.core.* /home/osmc/kodi_crashlog-*.log
+	echo "Kodi debug information, saved cores and crash logs have been removed."
+fi

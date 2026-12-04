@@ -1,0 +1,78 @@
+#!/bin/bash
+
+# Installed by the mediacenter debug package. The kernel runs this as root for every
+# core dump, with the dump on stdin (see /usr/lib/sysctl.d/90-mediacenter-debug-osmc.conf).
+# For Kodi it keeps the core and writes a crash log with a backtrace to /home/osmc, named
+# like the crash logs written by Kodi's own launcher. Other core dumps are discarded.
+#
+# Arguments: %P (PID) %s (signal) %E (executable, with / replaced by !)
+
+# The kernel starts the helper with no HOME, which gdb wants for its cache directory
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root
+BINARY="/usr/lib/kodi/kodi.bin"
+CORE_DIR="/var/tmp"
+CRASHLOG_DIR="/home/osmc"
+LOCK="/run/lock/kodi-crashlog.lock"
+KEEP_LOGS=5
+
+# The kernel starts the helper with only stdin open
+exec >/dev/null 2>&1
+
+pid="$1"
+signal="$2"
+exe="${3//!//}"
+
+# Not Kodi: exiting without reading the dump ends it straight away
+[ "${exe}" = "${BINARY}" ] || exit 0
+
+core="${CORE_DIR}/kodi.core.${pid}"
+log="${CRASHLOG_DIR}/kodi_crashlog-$(date +%Y%m%d_%H%M%S).log"
+
+# Only keep the core if it is likely to fit with 100 MB to spare. It is written sparse,
+# so memory Kodi never touched takes no space and the core needs about as much as Kodi
+# had resident.
+rss_kb=$(awk '/^VmRSS:/ {print $2}' /proc/${pid}/status 2>/dev/null)
+free_kb=$(df -Pk "${CORE_DIR}" | awk 'NR == 2 {print $4}')
+if [ "${free_kb:-0}" -gt $(( ${rss_kb:-0} + 102400 )) ]; then
+	(umask 077; dd of="${core}" bs=64K iflag=fullblock conv=sparse status=none) || rm -f "${core}"
+fi
+
+# The kernel only finishes off the crashed process once the dump is closed, so close it
+# now: Kodi can then be restarted while the backtrace is worked out below.
+exec 0</dev/null
+
+# If Kodi crashes again meanwhile, work out one backtrace at a time
+exec 9>"${LOCK}"
+flock 9
+
+{
+	echo "############## Kodi CRASH LOG ###############"
+	echo
+	echo "################ SYSTEM INFO ################"
+	echo " Date: $(date)"
+	echo " Signal: ${signal} ($(kill -l ${signal} 2>/dev/null))"
+	echo " Arch: $(dpkg --print-architecture) (kernel: $(uname -m))"
+	echo " Kernel: $(uname -rvs)"
+	echo " Release: $(. /etc/os-release && echo ${NAME} ${VERSION})"
+	dpkg -l | awk '$1 == "ii" && $2 ~ /-mediacenter(-debug)?-osmc$/ {print " Package: " $2 " " $3}'
+	echo "############## END SYSTEM INFO ##############"
+	echo
+	echo "############### STACK TRACE #################"
+	if [ -s "${core}" ]; then
+		nice -n 19 ionice -c 3 timeout 600 gdb -batch -nx -ex "set pagination off" -ex "bt" -ex "thread apply all bt" "${BINARY}" "${core}" 2>&1
+	else
+		echo "No core was saved (not enough free space in ${CORE_DIR}), so there is no stack trace."
+	fi
+	echo "############# END STACK TRACE ###############"
+	echo
+	[ -s "${core}" ] && echo " Core: ${core}"
+	echo " The log from the crashed session is kodi.old.log once Kodi has restarted."
+	echo
+	echo "############ END Kodi CRASH LOG #############"
+} >"${log}" 2>&1
+chown osmc:osmc "${log}"
+chmod 644 "${log}"
+
+# Keep the newest core and the newest few crash logs
+ls -1t "${CORE_DIR}"/kodi.core.* 2>/dev/null | tail -n +2 | xargs -r rm -f
+ls -1t "${CRASHLOG_DIR}"/kodi_crashlog-*.log 2>/dev/null | tail -n +$((KEEP_LOGS + 1)) | xargs -r rm -f
