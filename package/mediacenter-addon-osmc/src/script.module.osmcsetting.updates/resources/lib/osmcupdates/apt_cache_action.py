@@ -165,13 +165,22 @@ class Main(object):
         action_string = argv()[2]
         action_dict = self.parse_argv2(action_string)
 
-        self.update()
+        if action_dict['install']:
+            self.update()
 
-        self.cache.open()
+            self.cache.open()
+
+        else:
+            # removing needs only what is installed, so leave the package lists alone:
+            # nothing to download, and it works offline
+            self.cache = apt.Cache()
 
         # populate a copy of the removals list to identify the packages not found
         for rem in action_dict['removal']:
             self.removals_not_found.append(rem)
+
+        # packages that nothing needed before this request: they are left alone
+        already_unneeded = self.unneeded_packages()
 
         for pkg in self.cache:
             # mark packages as install or remove
@@ -192,36 +201,35 @@ class Main(object):
             self.error_message = 'Failed to identify any Apps'
             return
 
+        if action_dict['removal']:
+            # an app's dependencies, such as vsftpd for ftp-app-osmc, and theirs in turn
+            # were installed for it. Remove those that nothing needs once the app goes,
+            # in the same run as the app.
+            for pkg in self.cache:
+                if pkg.is_auto_removable and not pkg.marked_delete and \
+                        pkg.fullname not in already_unneeded:
+                    pkg.mark_delete(auto_fix=False, purge=True)
+
         # python-apt keeps the packages it downloads: only apt and apt-get honour
         # APT::Keep-Downloaded-Packages. Delete the ones this install fetched, once it
         # has worked, but not any that are waiting for an update to be installed.
         archives = self.downloaded_archives()
 
-        # commit install of new packages
+        # commit the installs and removals
         self.commit_action()
 
         self.delete_archives(self.downloaded_archives() - archives)
-
-        if action_dict['removal']:
-            # if there were removals then remove the packages that arent needed any more
-            self.update()
-            self.cache.open()
-
-            removals = False
-            for pkg in self.cache:
-                if pkg.is_auto_removable:
-                    pkg.mark_delete(purge=True)
-                    removals = True
-
-            if removals:
-                # commit
-                self.commit_action()
 
         # if there were any packages not identified, then notify user and send to
         # parent to write to log
         if any([action_dict['install'], self.removals_not_found]):
             self.error_message += '\nFailed to identify Apps: Installs: %s\nRemovals: %s' % \
                                   (action_dict['install'], self.removals_not_found)
+
+    def unneeded_packages(self):
+        """ Installed packages that were installed as dependencies and that nothing needs
+            any more: what apt-get autoremove would remove """
+        return {pkg.fullname for pkg in self.cache if pkg.is_auto_removable}
 
     @staticmethod
     def downloaded_archives():
