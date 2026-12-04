@@ -1,0 +1,8 @@
+[Unit]
+Description=Service to prune old Kodi crash logs and cores
+
+[Service]
+Type=oneshot
+# Cores older than 7 days and crash logs older than 30 days
+ExecStart=-/usr/bin/find /var/tmp -maxdepth 1 -name kodi.core.* -mmin +10080 -delete
+ExecStart=-/usr/bin/find /home/osmc -maxdepth 1 -name kodi_crashlog-*.log -mmin +43200 -delete

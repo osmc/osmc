@@ -3,6 +3,9 @@
 if [ "$1" = "configure" ]; then
 	# Pass core dumps to the crash log helper
 	sysctl -q -p /usr/lib/sysctl.d/90-mediacenter-debug-osmc.conf
+	# Prune old crash logs and cores daily
+	systemctl daemon-reload >/dev/null 2>&1
+	systemctl enable --now kodi-crashlog-prune.timer >/dev/null 2>&1
 	echo
 	echo "Kodi debug information is installed. Crash logs are written from the next"
 	echo "time Kodi starts, so restart Kodi or reboot before reproducing the problem:"

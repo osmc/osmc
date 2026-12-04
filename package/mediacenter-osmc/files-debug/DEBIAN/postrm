@@ -6,5 +6,7 @@ if [ "$1" = "remove" ]; then
 	sysctl -q --system >/dev/null
 	# Saved cores and crash logs are of no use without the debug information
 	rm -f /var/tmp/kodi.core.* /home/osmc/kodi_crashlog-*.log
+	# Forget the prune timer's units, now removed
+	systemctl daemon-reload >/dev/null 2>&1
 	echo "Kodi debug information, saved cores and crash logs have been removed."
 fi

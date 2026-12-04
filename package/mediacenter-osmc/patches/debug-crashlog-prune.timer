@@ -1,0 +1,10 @@
+[Unit]
+Description=Timer to prune old Kodi crash logs and cores
+
+[Timer]
+OnBootSec=1m
+OnUnitActiveSec=1d
+RandomizedDelaySec=3600
+
+[Install]
+WantedBy=timers.target
