@@ -416,6 +416,7 @@ then
 	if [ $? != 0 ]; then echo "Extracting debug information from kodi.bin failed" && exit 1; fi
 	gdb-add-index files-debug/${DEBUG_FILE} && objcopy --set-section-alignment .gdb_index=4 files-debug/${DEBUG_FILE}
 	if [ $? != 0 ]; then echo "Adding gdb index to kodi.bin's debug information failed" && exit 1; fi
+	chmod 0644 files-debug/${DEBUG_FILE}
 	strip -s ${out}/usr/lib/kodi/kodi.bin
 	echo "Debug information for this kodi.bin is in files-debug/${DEBUG_FILE}"
 	echo "To use it with this kodi.bin outside the debug package, copy it to /${DEBUG_FILE}"
