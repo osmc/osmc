@@ -576,6 +576,13 @@ SETS = {
                 'actn': '/home/osmc/.kodi/temp/kodi.old.log',
                 'mask': True
             },
+            {
+                'name': 'Kodi Crash Log',
+                'key': 'kCr4shL9',
+                'ltyp': 'cl_log',
+                'actn': 'bash -c "f=$(ls -1t /home/osmc/kodi_crashlog-*.log 2> /dev/null | head -n 1); [ -n \\"$f\\" ] && cat \\"$f\\" || echo \\"No crash log found\\""',
+                'mask': True
+            },
         ],
     },
     'provision': {
