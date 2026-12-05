@@ -5482,7 +5482,7 @@ index 0000000000..07efe40027
 +};
 diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/amlogic/DVCodec.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/amlogic/DVCodec.cpp
 new file mode 100644
-index 0000000000..8f7f68dbb1
+index 0000000000..8c8580df72
 --- /dev/null
 +++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/amlogic/DVCodec.cpp
 @@ -0,0 +1,159 @@
@@ -5569,7 +5569,7 @@ index 0000000000..8f7f68dbb1
 +	CLog::Log(LOGDEBUG, "DVCodec: Profile: {}, CCID: {}",
 +			  hints.dovi.dv_profile, hints.dovi.dv_bl_signal_compatibility_id);
 +	CLog::Log(LOGDEBUG, "DVCodec: stream type: {}, DV supported: {}, display supports DV: {}{}, DV enabled: {}",
-+			  hints.hdrType, isDolbyVisionSupported(), isDisplaySupportsDolbyVision(), isDVoutputDisabled ? " (disabled)" : "", enable_dv);
++			  static_cast<int>(hints.hdrType), isDolbyVisionSupported(), isDisplaySupportsDolbyVision(), isDVoutputDisabled ? " (disabled)" : "", enable_dv);
 +
 +	if (SysfsUtils::SetString("/sys/module/amdolby_vision/parameters/dolby_vision_enable", enable_dv ? "Y" : "N")) {
 +		CLog::Log(LOGERROR, "DVCodec: unable to enable dv support");
