@@ -60,6 +60,10 @@ display_edid ()
 }
 DISPLAY_EDID=$(display_edid)
 
+# Whether the staging repository is enabled. osmc-prune-devel removes it after two weeks.
+STAGING_ENABLED=0
+grep -qs '^[[:space:]]*deb[[:space:]]' /etc/apt/sources.list.d/osmc-devel.list && STAGING_ENABLED=1
+
 ENDPOINT_URL="https://stats.osmc.tv"
 
 curl -s -S --max-time 30 -X POST \
@@ -73,4 +77,5 @@ curl -s -S --max-time 30 -X POST \
         --form-string "KODI_SKIN=$KODI_SKIN" \
         --form-string "NETWORK_TYPE=$NETWORK_TYPE" \
         --form-string "DISPLAY_EDID=$DISPLAY_EDID" \
+        --form-string "STAGING_ENABLED=$STAGING_ENABLED" \
 $ENDPOINT_URL >/dev/null
