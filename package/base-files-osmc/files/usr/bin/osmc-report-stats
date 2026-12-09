@@ -22,7 +22,7 @@ KODI_VERSION=$(/usr/bin/dpkg -l | grep mediacenter-osmc | head -n1 | awk {'print
 
 ENDPOINT_URL="https://stats.osmc.tv"
 
-curl -s -S -X POST \
+curl -s -S --max-time 30 -X POST \
         -F "OSMC_VERSION=$OSMC_VERSION" \
         -F "OSMC_DEV=$OSMC_DEV" \
         -F "OSMC_DEV_SUBDEVICE=$OSMC_DEV_SUBDEVICE" \
