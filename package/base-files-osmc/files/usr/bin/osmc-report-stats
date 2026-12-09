@@ -45,6 +45,21 @@ network_type ()
 }
 NETWORK_TYPE=$(network_type)
 
+# The connected display's EDID in hex, read where grab-logs reads it. The collector removes serial numbers.
+display_edid ()
+{
+   if [ -r /sys/class/amhdmitx/amhdmitx0/rawedid ]; then
+      tr -dc '0-9a-fA-F' < /sys/class/amhdmitx/amhdmitx0/rawedid
+      return 0
+   fi
+   for status in /sys/class/drm/card*-HDMI-A-*/status; do
+      [ "$(cat "$status" 2>/dev/null)" = connected ] || continue
+      od -An -v -tx1 "${status%/status}/edid" | tr -dc '0-9a-f'
+      return 0
+   done
+}
+DISPLAY_EDID=$(display_edid)
+
 ENDPOINT_URL="https://stats.osmc.tv"
 
 curl -s -S --max-time 30 -X POST \
@@ -57,4 +72,5 @@ curl -s -S --max-time 30 -X POST \
         --form-string "KODI_LANGUAGE=$KODI_LANGUAGE" \
         --form-string "KODI_SKIN=$KODI_SKIN" \
         --form-string "NETWORK_TYPE=$NETWORK_TYPE" \
+        --form-string "DISPLAY_EDID=$DISPLAY_EDID" \
 $ENDPOINT_URL >/dev/null
