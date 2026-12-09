@@ -64,6 +64,14 @@ DISPLAY_EDID=$(display_edid)
 STAGING_ENABLED=0
 grep -qs '^[[:space:]]*deb[[:space:]]' /etc/apt/sources.list.d/osmc-devel.list && STAGING_ENABLED=1
 
+# How many add-ons are installed in Kodi: a count, never names
+KODI_ADDONS="/home/osmc/.kodi/addons"
+addon_count ()
+{
+   [ -d "$KODI_ADDONS" ] && find "$KODI_ADDONS" -mindepth 1 -maxdepth 1 -type d ! -name packages ! -name temp | wc -l
+}
+ADDON_COUNT=$(addon_count)
+
 ENDPOINT_URL="https://stats.osmc.tv"
 
 curl -s -S --max-time 30 -X POST \
@@ -78,4 +86,5 @@ curl -s -S --max-time 30 -X POST \
         --form-string "NETWORK_TYPE=$NETWORK_TYPE" \
         --form-string "DISPLAY_EDID=$DISPLAY_EDID" \
         --form-string "STAGING_ENABLED=$STAGING_ENABLED" \
+        --form-string "ADDON_COUNT=$ADDON_COUNT" \
 $ENDPOINT_URL >/dev/null
