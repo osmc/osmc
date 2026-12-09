@@ -29,6 +29,22 @@ kodi_setting ()
 KODI_LANGUAGE=$(kodi_setting locale.language)
 KODI_SKIN=$(kodi_setting lookandfeel.skin)
 
+# How the device reaches the internet: wired, wifi or other
+network_type ()
+{
+   dev=$(ip route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n1)
+   [ -n "$dev" ] || dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n1)
+   [ -n "$dev" ] || return 0
+   if [ -d "/sys/class/net/$dev/wireless" ] || [ -e "/sys/class/net/$dev/phy80211" ]; then
+      echo wifi
+   elif [ "$(cat "/sys/class/net/$dev/type" 2>/dev/null)" = 1 ]; then
+      echo wired
+   else
+      echo other
+   fi
+}
+NETWORK_TYPE=$(network_type)
+
 ENDPOINT_URL="https://stats.osmc.tv"
 
 curl -s -S --max-time 30 -X POST \
@@ -40,4 +56,5 @@ curl -s -S --max-time 30 -X POST \
         -F "KODI_VERSION=$KODI_VERSION" \
         --form-string "KODI_LANGUAGE=$KODI_LANGUAGE" \
         --form-string "KODI_SKIN=$KODI_SKIN" \
+        --form-string "NETWORK_TYPE=$NETWORK_TYPE" \
 $ENDPOINT_URL >/dev/null
