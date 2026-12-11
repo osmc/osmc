@@ -48,18 +48,23 @@ network_type ()
 }
 NETWORK_TYPE=$(network_type)
 
-# The connected display's EDID in hex, read where grab-logs reads it. The collector removes serial numbers.
+# The connected display's EDID in hex, read where grab-logs reads it: rawedid on Vero, and on the
+# Pi the first connected HDMI port that has an EDID (HDMI-A-1 before HDMI-A-2), whichever card
+# it is on. The collector removes serial numbers.
 display_edid ()
 {
+   edid=
    if [ -r /sys/class/amhdmitx/amhdmitx0/rawedid ]; then
-      tr -dc '0-9a-fA-F' < /sys/class/amhdmitx/amhdmitx0/rawedid
-      return 0
+      edid=$(tr -dc '0-9a-fA-F' < /sys/class/amhdmitx/amhdmitx0/rawedid)
+   else
+      for status in /sys/class/drm/card*-HDMI-A-*/status; do
+         [ "$(cat "$status" 2>/dev/null)" = connected ] || continue
+         edid=$(od -An -v -tx1 "${status%/status}/edid" 2>/dev/null | tr -dc '0-9a-f')
+         case "$edid" in *[1-9a-f]*) break ;; esac
+      done
    fi
-   for status in /sys/class/drm/card*-HDMI-A-*/status; do
-      [ "$(cat "$status" 2>/dev/null)" = connected ] || continue
-      od -An -v -tx1 "${status%/status}/edid" | tr -dc '0-9a-f'
-      return 0
-   done
+   # Nothing without a display: Vero's driver then shows zeros, and a port can be connected with no EDID
+   case "$edid" in *[1-9a-fA-F]*) echo "$edid" ;; esac
 }
 DISPLAY_EDID=$(display_edid)
 
