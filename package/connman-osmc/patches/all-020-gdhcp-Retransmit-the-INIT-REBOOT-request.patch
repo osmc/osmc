@@ -1,0 +1,94 @@
+From fb379ec9e3a9dbcd34d67a1bb361381791597a2c Mon Sep 17 00:00:00 2001
+From: Sam G Nazarko <email@samnazarko.co.uk>
+Date: Fri, 11 Dec 2026 03:24:53 +0000
+Subject: [PATCH] gdhcp: Retransmit the INIT-REBOOT request
+
+A client that remembers its address sends a single DHCPREQUEST in
+init-reboot state, and falls back to discovery if nothing comes back
+within 5 seconds, taking the silence to mean that the server does not
+know the address. But the request goes out as soon as the link comes
+up, and some networks pass no traffic for a while after that: behind a
+UniFi Flex Mini 2.5G switch, a capture on the client showed nothing
+passing in either direction for 4 to 6 seconds after link-up, although
+the PHY reported the link up and both receivers ready throughout. When
+the request is lost, the client spends 5 seconds, and a whole discovery
+exchange, getting an address that the server would have acknowledged
+at once.
+
+RFC 2131 section 4.4.2 has the client retransmit the request before it
+reverts to discovery. Retransmit it after 1 and 3 seconds, and fall
+back to discovery after 5 seconds as before, so that a server that
+stays silent, because the client has moved to another network for
+example, is given up on no later than now. When the network starts
+passing traffic within 3 seconds, a retransmission gets the address
+confirmed without discovery; behind the switch above, the silence
+outlasted these retransmissions too.
+---
+ gdhcp/client.c | 35 +++++++++++++++++++++++++++++++----
+ 1 file changed, 31 insertions(+), 4 deletions(-)
+
+diff --git a/gdhcp/client.c b/gdhcp/client.c
+index 976773ac..5039df60 100644
+--- a/gdhcp/client.c
++++ b/gdhcp/client.c
+@@ -55,6 +55,13 @@
+ #define REQUEST_TIMEOUT 5
+ #define REQUEST_RETRIES 3
+ 
++/*
++ * How long to wait after each request in init-reboot state: the request
++ * is retransmitted after 1 and 3 seconds, and the client falls back to
++ * discovery after 5 seconds, as it did when it sent a single request.
++ */
++static const unsigned int reboot_waits_ms[] = { 1000, 2000, 2000 };
++
+ typedef enum _listen_mode {
+ 	L_NONE,
+ 	L2,
+@@ -2762,6 +2769,25 @@ static gboolean discover_timeout(gpointer user_data)
+ static gboolean reboot_timeout(gpointer user_data)
+ {
+ 	GDHCPClient *dhcp_client = user_data;
++
++	/*
++	 * RFC 2131, section 4.4.2: retransmit the request before reverting
++	 * to discovery. A request sent just as the link comes up is often
++	 * lost, and the server would answer the next one.
++	 */
++	if ((size_t) dhcp_client->retry_times + 1 <
++					G_N_ELEMENTS(reboot_waits_ms)) {
++		dhcp_client->retry_times++;
++		debug(dhcp_client, "retransmit init-reboot request (retries %d)",
++						dhcp_client->retry_times);
++		send_request(dhcp_client);
++
++		dhcp_client->timeout = timeout_start_ms(dhcp_client,
++				reboot_waits_ms[dhcp_client->retry_times],
++				reboot_timeout, dhcp_client);
++		return FALSE;
++	}
++
+ 	dhcp_client->retry_times = 0;
+ 	dhcp_client->requested_ip = 0;
+ 	dhcp_client->state = INIT_SELECTING;
+@@ -2976,12 +3002,13 @@ int g_dhcp_client_start(GDHCPClient *dhcp_client, const char *last_address)
+ 		debug(dhcp_client, "DHCP client start with state init_reboot");
+ 		dhcp_client->requested_ip = addr;
+ 		dhcp_client->state = REBOOTING;
++		dhcp_client->retry_times = 0;
+ 		send_request(dhcp_client);
+ 
+-		dhcp_client->timeout = timeout_start_seconds(dhcp_client,
+-								REQUEST_TIMEOUT,
+-								reboot_timeout,
+-								dhcp_client);
++		dhcp_client->timeout = timeout_start_ms(dhcp_client,
++							reboot_waits_ms[0],
++							reboot_timeout,
++							dhcp_client);
+ 		return 0;
+ 	}
+ 	send_discover(dhcp_client, addr);
+-- 
+2.34.1
+

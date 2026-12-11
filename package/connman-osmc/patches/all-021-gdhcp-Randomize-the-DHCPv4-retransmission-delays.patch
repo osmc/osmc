@@ -1,0 +1,107 @@
+From 79ae9b736d7f15f06ac04f84a5a8ccb3f1e56bf7 Mon Sep 17 00:00:00 2001
+From: Sam G Nazarko <email@samnazarko.co.uk>
+Date: Fri, 11 Dec 2026 03:25:31 +0000
+Subject: [PATCH] gdhcp: Randomize the DHCPv4 retransmission delays
+
+RFC 2131 section 4.1 has clients randomize the delay between
+retransmissions, so that clients that start together, after a power
+cut for example, do not go on retransmitting together. The DHCPv4
+client waits exactly 5 seconds between retransmissions of DISCOVER and
+REQUEST messages.
+
+Vary each delay by up to a fifth either way: one second either way at
+5 seconds, as in the RFC's example. The average delays and the number
+of retransmissions are unchanged, so on average the client gives up
+after the same time as before.
+---
+ gdhcp/client.c | 39 ++++++++++++++++++++++++++++++---------
+ 1 file changed, 30 insertions(+), 9 deletions(-)
+
+diff --git a/gdhcp/client.c b/gdhcp/client.c
+index 5039df60..c43ad110 100644
+--- a/gdhcp/client.c
++++ b/gdhcp/client.c
+@@ -56,9 +56,10 @@
+ #define REQUEST_RETRIES 3
+ 
+ /*
+- * How long to wait after each request in init-reboot state: the request
+- * is retransmitted after 1 and 3 seconds, and the client falls back to
+- * discovery after 5 seconds, as it did when it sent a single request.
++ * How long to wait after each request in init-reboot state, before the
++ * waits are randomized: the request is retransmitted after 1 and 3
++ * seconds, and the client falls back to discovery after 5 seconds, as it
++ * did when it sent a single request.
+  */
+ static const unsigned int reboot_waits_ms[] = { 1000, 2000, 2000 };
+ 
+@@ -286,6 +287,26 @@ static guint timeout_start_ms(GDHCPClient *dhcp_client, guint32 interval,
+ 	return timeout_start_timespec(dhcp_client, &timeout, function, data);
+ }
+ 
++/*
++ * RFC 2131, section 4.1: retransmission delays are randomized, so that
++ * clients that start together, after a power cut for example, do not go
++ * on retransmitting together. Vary the delay by up to a fifth either
++ * way: one second either way at 5 seconds, as in the RFC's example.
++ */
++static guint timeout_start_random_ms(GDHCPClient *dhcp_client,
++					guint32 interval, GSourceFunc function,
++					gpointer data)
++{
++	guint32 spread = interval / 5;
++	uint64_t rand;
++
++	__connman_util_get_random(&rand);
++
++	return timeout_start_ms(dhcp_client,
++				interval - spread + rand % (2 * spread + 1),
++				function, data);
++}
++
+ /* Initialize the packet with the proper defaults */
+ static void init_packet(GDHCPClient *dhcp_client, gpointer pkt, char type)
+ {
+@@ -1728,8 +1749,8 @@ static void start_request(GDHCPClient *dhcp_client)
+ 
+ 	send_request(dhcp_client);
+ 
+-	dhcp_client->timeout = timeout_start_seconds(dhcp_client,
+-							REQUEST_TIMEOUT,
++	dhcp_client->timeout = timeout_start_random_ms(dhcp_client,
++							REQUEST_TIMEOUT * 1000,
+ 							request_timeout,
+ 							dhcp_client);
+ }
+@@ -2782,7 +2803,7 @@ static gboolean reboot_timeout(gpointer user_data)
+ 						dhcp_client->retry_times);
+ 		send_request(dhcp_client);
+ 
+-		dhcp_client->timeout = timeout_start_ms(dhcp_client,
++		dhcp_client->timeout = timeout_start_random_ms(dhcp_client,
+ 				reboot_waits_ms[dhcp_client->retry_times],
+ 				reboot_timeout, dhcp_client);
+ 		return FALSE;
+@@ -3005,7 +3026,7 @@ int g_dhcp_client_start(GDHCPClient *dhcp_client, const char *last_address)
+ 		dhcp_client->retry_times = 0;
+ 		send_request(dhcp_client);
+ 
+-		dhcp_client->timeout = timeout_start_ms(dhcp_client,
++		dhcp_client->timeout = timeout_start_random_ms(dhcp_client,
+ 							reboot_waits_ms[0],
+ 							reboot_timeout,
+ 							dhcp_client);
+@@ -3013,8 +3034,8 @@ int g_dhcp_client_start(GDHCPClient *dhcp_client, const char *last_address)
+ 	}
+ 	send_discover(dhcp_client, addr);
+ 
+-	dhcp_client->timeout = timeout_start_seconds(dhcp_client,
+-							DISCOVER_TIMEOUT,
++	dhcp_client->timeout = timeout_start_random_ms(dhcp_client,
++							DISCOVER_TIMEOUT * 1000,
+ 							discover_timeout,
+ 							dhcp_client);
+ 	return 0;
+-- 
+2.34.1
+

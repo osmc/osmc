@@ -1,0 +1,62 @@
+From 1c47b6a14adba167f152286f13bb3544b4c82a52 Mon Sep 17 00:00:00 2001
+From: Sam G Nazarko <email@samnazarko.co.uk>
+Date: Fri, 11 Dec 2026 03:25:51 +0000
+Subject: [PATCH] gdhcp: Retransmit the first DISCOVER after one second
+
+The first DISCOVER can be lost like the init-reboot request: it goes
+out as the link comes up, or, after an unanswered init-reboot request,
+5 seconds later, when the network may still pass no traffic. The
+client then waits another 5 seconds before it tries again. Behind a
+UniFi Flex Mini 2.5G switch, which passed nothing for 4 to 6 seconds
+after link-up, that left a client without an address for about 10.4
+seconds instead of 5.4.
+
+RFC 2131 section 4.1 bases the delay before the first retransmission on
+the characteristics of the network, giving 4 seconds as the example for
+a 10 Mbit/s Ethernet. Retransmit the first DISCOVER after 1 second, and
+allow one more retransmission, so that the client still gives up after
+about 30 seconds when there is no server. Behind the same switch, the
+first DISCOVER was lost in 2 of 6 link-ups, and its retransmission a
+second later gave the client its address after about 6.4 seconds.
+---
+ gdhcp/client.c | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/gdhcp/client.c b/gdhcp/client.c
+index c43ad110..3dc0dcb2 100644
+--- a/gdhcp/client.c
++++ b/gdhcp/client.c
+@@ -50,7 +50,15 @@
+ #include "common.h"
+ 
+ #define DISCOVER_TIMEOUT 5
+-#define DISCOVER_RETRIES 6
++#define DISCOVER_RETRIES 7
++
++/*
++ * The first DISCOVER is retransmitted after 1 second rather than after
++ * DISCOVER_TIMEOUT, as a DISCOVER sent as the link comes up can be lost.
++ * The extra retransmission keeps the time before giving up at about 30
++ * seconds.
++ */
++#define DISCOVER_FIRST_TIMEOUT_MS 1000
+ 
+ #define REQUEST_TIMEOUT 5
+ #define REQUEST_RETRIES 3
+@@ -3035,9 +3043,10 @@ int g_dhcp_client_start(GDHCPClient *dhcp_client, const char *last_address)
+ 	send_discover(dhcp_client, addr);
+ 
+ 	dhcp_client->timeout = timeout_start_random_ms(dhcp_client,
+-							DISCOVER_TIMEOUT * 1000,
+-							discover_timeout,
+-							dhcp_client);
++					dhcp_client->retry_times == 0 ?
++						DISCOVER_FIRST_TIMEOUT_MS :
++						DISCOVER_TIMEOUT * 1000,
++					discover_timeout, dhcp_client);
+ 	return 0;
+ }
+ 
+-- 
+2.34.1
+
