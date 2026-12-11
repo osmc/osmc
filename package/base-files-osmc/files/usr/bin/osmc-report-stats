@@ -29,19 +29,22 @@ kodi_setting ()
 KODI_LANGUAGE=$(kodi_setting locale.language)
 KODI_SKIN=$(kodi_setting lookandfeel.skin)
 
-# How the device reaches the internet: wired, wifi or other
+# How the device reaches the internet: wired, wifi or other, from the technology of ConnMan's
+# default service. connmanctl lists that service first, with O (online) or R (ready) as the third
+# character and its identifier last, such as ethernet_<mac>_cable. Only the category is sent:
+# the identifier also holds the MAC address and network name.
 network_type ()
 {
-   dev=$(ip route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n1)
-   [ -n "$dev" ] || dev=$(ip -6 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n1)
-   [ -n "$dev" ] || return 0
-   if [ -d "/sys/class/net/$dev/wireless" ] || [ -e "/sys/class/net/$dev/phy80211" ]; then
-      echo wifi
-   elif [ "$(cat "/sys/class/net/$dev/type" 2>/dev/null)" = 1 ]; then
-      echo wired
-   else
-      echo other
-   fi
+   command -v connmanctl >/dev/null 2>&1 || return 0
+   timeout 10 connmanctl services 2>/dev/null | awk '
+      NR == 1 && substr($0, 3, 1) ~ /^[OR]$/ {
+         technology = $NF
+         sub(/_.*/, "", technology)
+         if (technology == "ethernet") print "wired"
+         else if (technology == "wifi") print "wifi"
+         else print "other"
+      }
+      { exit }'
 }
 NETWORK_TYPE=$(network_type)
 
