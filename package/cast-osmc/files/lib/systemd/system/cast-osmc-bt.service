@@ -1,0 +1,12 @@
+[Unit]
+Description=Make the TV box discoverable over Bluetooth
+After=bluetooth.service connman.service
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /usr/lib/cast-osmc/bt-setup
+
+[Install]
+WantedBy=multi-user.target

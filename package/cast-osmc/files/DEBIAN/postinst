@@ -1,0 +1,13 @@
+#!/bin/bash
+
+if [ "$1" = "configure" ]; then
+	systemctl daemon-reload
+	for unit in cast-osmc-bt.service cast-osmc-agent.service cast-osmc-setup.service; do
+		systemctl enable "$unit" >/dev/null 2>&1
+		systemctl restart --no-block "$unit" >/dev/null 2>&1
+	done
+	for unit in bluealsa.service bluealsa-aplay.service; do
+		systemctl enable --now "$unit" >/dev/null 2>&1
+	done
+fi
+exit 0

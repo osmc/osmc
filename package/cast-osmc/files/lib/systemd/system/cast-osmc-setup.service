@@ -1,0 +1,11 @@
+[Unit]
+Description=Turn on Kodi casting and remote-control services
+After=mediacenter.service
+
+[Service]
+Type=oneshot
+User=osmc
+ExecStart=/usr/bin/python3 /usr/lib/cast-osmc/setup.py
+
+[Install]
+WantedBy=multi-user.target

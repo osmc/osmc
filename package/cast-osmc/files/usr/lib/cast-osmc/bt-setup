@@ -1,0 +1,16 @@
+#!/bin/bash
+# Power Bluetooth on and make it discoverable/pairable with no timeout.
+. /etc/cast-osmc.conf
+connmanctl enable bluetooth >/dev/null 2>&1
+for i in $(seq 30); do
+	bluetoothctl show | grep -q 'Powered: yes' && break
+	bluetoothctl power on >/dev/null 2>&1
+	sleep 2
+done
+bluetoothctl system-alias "$NAME"
+bluetoothctl pairable-timeout 0 2>/dev/null
+bluetoothctl pairable on
+if [ "$BT_DISCOVERABLE" = "1" ]; then
+	bluetoothctl discoverable-timeout 0
+	bluetoothctl discoverable on
+fi
