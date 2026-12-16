@@ -1,0 +1,15 @@
+[Unit]
+Description=Archery game (replaces Kodi while running)
+Conflicts=mediacenter.service
+After=mediacenter.service systemd-user-sessions.service
+
+[Service]
+User=osmc
+SupplementaryGroups=input video render
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+Environment=SDL_VIDEODRIVER=kmsdrm
+ExecStart=/usr/bin/python3 /usr/lib/archery-osmc/archery.py
+ExecStopPost=+/bin/rm -f /run/gearvr-osmc/airmouse
+ExecStopPost=+/bin/systemctl start --no-block mediacenter.service

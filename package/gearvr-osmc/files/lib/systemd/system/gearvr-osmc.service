@@ -1,0 +1,13 @@
+[Unit]
+Description=Gear VR controller input driver
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+ExecStartPre=/sbin/modprobe uinput
+ExecStart=/usr/bin/python3 -u /usr/lib/gearvr-osmc/gearvrd.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
