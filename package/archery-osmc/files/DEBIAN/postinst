@@ -1,0 +1,9 @@
+#!/bin/bash
+
+if [ "$1" = "configure" ]; then
+	chmod 0440 /etc/sudoers.d/archery-osmc
+	systemctl daemon-reload
+	systemctl enable archery-osmc-setup.service >/dev/null 2>&1
+	systemctl restart --no-block archery-osmc-setup.service >/dev/null 2>&1
+fi
+exit 0

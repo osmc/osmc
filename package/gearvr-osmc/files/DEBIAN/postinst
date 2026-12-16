@@ -1,0 +1,9 @@
+#!/bin/bash
+
+if [ "$1" = "configure" ]; then
+	systemd-tmpfiles --create /usr/lib/tmpfiles.d/gearvr-osmc.conf >/dev/null 2>&1
+	systemctl daemon-reload
+	systemctl enable gearvr-osmc.service >/dev/null 2>&1
+	systemctl restart gearvr-osmc.service >/dev/null 2>&1
+fi
+exit 0
