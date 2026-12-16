@@ -1,13 +1,15 @@
 [Unit]
 Description=Gear VR controller input driver
-After=bluetooth.service
-Wants=bluetooth.service
+After=bluetooth.service network-online.target
+Wants=bluetooth.service network-online.target
 
 [Service]
 ExecStartPre=/sbin/modprobe uinput
+ExecStartPre=/bin/sh /usr/lib/gearvr-osmc/bt-ready
+ExecStartPre=/bin/sh /usr/lib/gearvr-osmc/install-bleak
 ExecStart=/usr/bin/python3 -u /usr/lib/gearvr-osmc/gearvrd.py
 Restart=always
-RestartSec=5
+RestartSec=30
 
 [Install]
 WantedBy=multi-user.target

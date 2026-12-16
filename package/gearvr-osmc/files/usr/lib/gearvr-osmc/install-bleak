@@ -1,0 +1,5 @@
+#!/bin/sh
+# Install the bleak BLE library from PyPI unless it is already importable.
+# <0.23 keeps to releases that support bullseye's Python 3.9 and BlueZ 5.55.
+python3 -c "import bleak" 2>/dev/null && exit 0
+SKIP_CYTHON=1 pip3 install --no-cache-dir "bleak>=0.19,<0.23"

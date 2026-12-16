@@ -8,8 +8,13 @@ Kodi mapping: touchpad swipe = arrows, touchpad click / trigger = Enter,
 back = Back, home = Home, volume buttons = volume.
 Air mouse (gyro -> pointer, trigger/click = left button) is on while
 /run/gearvr-osmc/airmouse exists; the archery game creates it.
+
+Pairing: until a controller is remembered, the daemon scans continuously for
+PAIR_WINDOW seconds after it starts and asks on screen to hold Home. BlueZ
+pairs with "just works" (no PIN), and the controller is trusted so it
+reconnects by itself later.
 """
-import asyncio, os, struct, time
+import asyncio, os, struct, subprocess, time
 import evdev
 from evdev import ecodes as E
 from bleak import BleakClient, BleakScanner
@@ -22,6 +27,9 @@ STATE = "/var/lib/gearvr-osmc/address"
 AIRMOUSE = "/run/gearvr-osmc/airmouse"
 GYRO_SCALE = 0.017453292 / 14.285  # raw -> rad/s
 IDLE_WAIT = 60  # seconds between scans when no controller is around (Wi-Fi shares the radio)
+PAIR_WINDOW = 600  # seconds of continuous scanning after start while nothing is paired
+PROMPT_EVERY = 90
+START = time.monotonic()
 
 BUTTONS = [  # bit in byte 58 -> (Kodi key, air-mouse key)
     (0, E.KEY_ENTER, E.BTN_LEFT),      # trigger
@@ -44,6 +52,11 @@ def conf():
     except OSError:
         pass
     return {k: float(v) for k, v in c.items()}
+
+
+def notify(msg):
+    subprocess.call(["kodi-send", "--action=Notification(Gear VR controller,%s,6000)" % msg],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class Mapper:
@@ -112,35 +125,55 @@ class Mapper:
         self.ui.syn()
 
 
-async def find():
+def saved_address():
     try:
-        addr = open(STATE).read().strip()
-        if addr:
-            return addr
+        return open(STATE).read().strip() or None
     except OSError:
-        pass
-    print("Scanning for %s (hold its home button to wake it)" % NAME)
-    dev = await BleakScanner.find_device_by_filter(lambda d, ad: NAME in (d.name or ""), timeout=20)
-    if dev:
-        os.makedirs(os.path.dirname(STATE), exist_ok=True)
-        open(STATE, "w").write(dev.address)
-        return dev.address
-    return None
+        return None
 
 
-async def run(mapper):
-    addr = await find()
-    if not addr:
-        await asyncio.sleep(IDLE_WAIT)
-        return
-    async with BleakClient(addr, timeout=20) as client:
+class Pairing:
+    """Scan for an unpaired controller, prompting on screen while in the pairing window."""
+    def __init__(self):
+        self.prompted = 0.0
+
+    def in_window(self):
+        return time.monotonic() - START < PAIR_WINDOW
+
+    async def scan(self):
+        if self.in_window() and time.monotonic() - self.prompted > PROMPT_EVERY:
+            notify("Hold Home until the light blinks to pair")
+            self.prompted = time.monotonic()
+        print("Scanning for %s (hold its home button to pair)" % NAME)
+        return await BleakScanner.find_device_by_filter(lambda d, ad: NAME in (d.name or ""), timeout=20)
+
+
+async def run(mapper, pairing):
+    target = saved_address()
+    new = target is None
+    if new:
+        target = await pairing.scan()
+        if target is None:
+            await asyncio.sleep(1 if pairing.in_window() else IDLE_WAIT)
+            return
+        notify("Found, pairing...")
+    addr = getattr(target, "address", target)
+    async with BleakClient(target, timeout=20) as client:
         try:
             await client.pair()
         except Exception:
             pass  # already bonded, or the stack pairs on demand
+        # trusted devices may reconnect without the daemon asking
+        subprocess.call(["bluetoothctl", "trust", addr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         await client.start_notify(NOTIFY, lambda _, data: mapper.feed(data))
         await client.write_gatt_char(WRITE, CMD_VR_MODE, response=True)
         await client.write_gatt_char(WRITE, CMD_SENSOR, response=True)
+        if new:
+            os.makedirs(os.path.dirname(STATE), exist_ok=True)
+            open(STATE, "w").write(addr)
+            notify("Paired")
+        else:
+            notify("Connected")
         print("Connected to %s" % addr)
         while client.is_connected:
             await asyncio.sleep(10)
@@ -149,10 +182,11 @@ async def run(mapper):
 
 async def main():
     mapper = Mapper(conf())
+    pairing = Pairing()
     failures = 0
     while True:
         try:
-            await run(mapper)
+            await run(mapper, pairing)
             failures = 0
         except Exception as e:
             print("Controller error: %s" % e)
