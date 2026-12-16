@@ -1,10 +1,20 @@
 #!/usr/bin/python3
-"""Install the .deb packages from the latest GitHub release of the configured repo."""
+"""Install changed .deb packages from the latest GitHub release of the configured repo.
+
+Only packages whose version differs from the installed one are downloaded. A
+package version that fails to install is recorded in failed.json and not tried
+again (or reported again) until a new version is released; --force retries all.
+"""
 import hashlib, json, os, subprocess, sys, tempfile, urllib.request
 
 CONF = "/etc/osmc-ota.conf"
-STAMP = "/var/lib/osmc-ota/installed-tag"
-SELF = "ota-update-osmc.deb"
+STATE = "/var/lib/osmc-ota"
+STAMP = STATE + "/installed-tag"
+FAILED = STATE + "/failed.json"
+SELF = "ota-update-osmc"
+# wait up to 10 minutes for another apt/dpkg run (e.g. MyOSMC updates) to finish
+APT = ["apt-get", "-q", "-o", "DPkg::Lock::Timeout=600"]
+ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
 
 
 def conf():
@@ -32,9 +42,26 @@ def notify(msg):
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def install(paths, env):
-    return subprocess.call(["apt-get", "install", "-y", "-q", "--allow-downgrades",
-                            "-o", "Dpkg::Options::=--force-confold"] + paths, env=env) == 0
+def installed(pkg):
+    r = subprocess.run(["dpkg-query", "-W", "-f=${Status} ${Version}", pkg],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    return r.stdout.split()[-1] if r.stdout.startswith("install ok installed") else None
+
+
+def control(path, field):
+    return subprocess.check_output(["dpkg-deb", "-f", path, field], universal_newlines=True).strip()
+
+
+def install(paths):
+    return subprocess.call(APT + ["install", "-y", "--allow-downgrades",
+                                  "-o", "Dpkg::Options::=--force-confold"] + paths, env=ENV) == 0
+
+
+def load(path, default):
+    try:
+        return json.load(open(path))
+    except (OSError, ValueError):
+        return default
 
 
 def main():
@@ -43,54 +70,81 @@ def main():
     rel = json.loads(fetch("https://api.github.com/repos/%s/releases/latest" % c["REPO"],
                            c["TOKEN"], "application/vnd.github+json"))
     tag = rel["tag_name"]
-    try:
-        current = open(STAMP).read().strip()
-    except OSError:
-        current = ""
-    if tag == current and not force:
+    if not force and load(STAMP + ".json", {}).get("tag") == tag:
         print("Up to date (%s)" % tag)
         return 0
     assets = {a["name"]: a["url"] for a in rel.get("assets", [])}
-    debs = [n for n in assets if n.endswith(".deb")]
-    if not debs or "SHA256SUMS" not in assets:
-        print("Release %s has no packages or checksums" % tag)
+    if "SHA256SUMS" not in assets:
+        print("Release %s has no checksums" % tag)
         return 1
     sums = {}
     for line in fetch(assets["SHA256SUMS"], c["TOKEN"]).decode().splitlines():
         h, _, name = line.partition("  ")
         sums[name.strip()] = h
-    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+
+    def download(name, folder):
+        data = fetch(assets[name], c["TOKEN"])
+        if hashlib.sha256(data).hexdigest() != sums.get(name):
+            raise SystemExit("Checksum mismatch for %s, aborting" % name)
+        path = os.path.join(folder, name)
+        open(path, "wb").write(data)
+        return path
+
+    failed = {} if force else load(FAILED, {})
+    os.makedirs(STATE, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        paths = []
-        for name in debs:
-            data = fetch(assets[name], c["TOKEN"])
-            if hashlib.sha256(data).hexdigest() != sums.get(name):
-                print("Checksum mismatch for %s, aborting" % name)
-                return 1
-            path = os.path.join(tmp, name)
-            open(path, "wb").write(data)
-            paths.append(path)
         os.chmod(tmp, 0o755)
-        subprocess.call(["apt-get", "update", "-q"], env=env)
-        # the updater first, so a broken package can never block its own fix
-        own = [p for p in paths if os.path.basename(p) == SELF]
-        rest = [p for p in paths if p not in own]
-        failed = [os.path.basename(p) for p in own if not install([p], env)]
-        if rest and not install(rest, env):
-            failed += [os.path.basename(p) for p in rest if not install([p], env)]
-    if failed:
-        # no stamp: the next run retries
-        notify("Update %s failed: %s" % (tag, ", ".join(failed)))
-        print("Failed: %s" % ", ".join(failed))
-        return 1
+        # MANIFEST: "file package version" per line; older releases lack it
+        manifest = {}
+        if "MANIFEST" in assets:
+            for line in open(download("MANIFEST", tmp)):
+                parts = line.split()
+                if len(parts) == 3:
+                    manifest[parts[0]] = (parts[1], parts[2])
+        todo = {}  # path -> (package, version)
+        for name in (n for n in assets if n.endswith(".deb")):
+            if name in manifest:
+                pkg, ver = manifest[name]
+                if installed(pkg) == ver or failed.get(pkg) == ver:
+                    continue
+                todo[download(name, tmp)] = (pkg, ver)
+            else:
+                path = download(name, tmp)
+                pkg, ver = control(path, "Package"), control(path, "Version")
+                if installed(pkg) != ver and failed.get(pkg) != ver:
+                    todo[path] = (pkg, ver)
+        if todo:
+            subprocess.call(APT + ["update"], env=ENV)
+            # the updater first, so a broken package can never block its own fix
+            own = [p for p in todo if todo[p][0] == SELF]
+            rest = [p for p in todo if p not in own]
+            for p in own:
+                install([p])
+            if rest and not install(rest):
+                for p in rest:
+                    if installed(todo[p][0]) != todo[p][1]:
+                        install([p])
+    done, bad = [], []
+    for pkg, ver in todo.values():
+        if installed(pkg) == ver:
+            done.append(pkg)
+            failed.pop(pkg, None)
+        else:
+            bad.append(pkg)
+            failed[pkg] = ver
+    json.dump(failed, open(FAILED, "w"), indent=1)
     if c["APT_UPGRADE"] == "1":
-        subprocess.call(["apt-get", "dist-upgrade", "-y", "-q",
-                         "-o", "Dpkg::Options::=--force-confold"], env=env)
-    os.makedirs(os.path.dirname(STAMP), exist_ok=True)
-    open(STAMP, "w").write(tag + "\n")
-    notify("Installed %s" % tag)
-    print("Installed %s" % tag)
-    return 0
+        subprocess.call(APT + ["update"], env=ENV)
+        subprocess.call(APT + ["dist-upgrade", "-y", "-o", "Dpkg::Options::=--force-confold"], env=ENV)
+    json.dump({"tag": tag, "installed": done, "failed": bad}, open(STAMP + ".json", "w"), indent=1)
+    if bad:
+        # reported once per failing version; retried when a new version is released
+        notify("%s: failed %s" % (tag, ", ".join(bad)))
+    elif done:
+        notify("Updated %s" % ", ".join(done))
+    print("%s: installed %s; failed %s; failed earlier %s" % (
+        tag, done or "-", bad or "-", sorted(set(failed) - set(bad)) or "-"))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
