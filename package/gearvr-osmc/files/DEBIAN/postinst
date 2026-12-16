@@ -2,8 +2,10 @@
 
 if [ "$1" = "configure" ]; then
 	systemd-tmpfiles --create /usr/lib/tmpfiles.d/gearvr-osmc.conf >/dev/null 2>&1
+	# the service retries this before every start, so a failure here (no network) is not fatal
+	sh /usr/lib/gearvr-osmc/install-bleak || echo "gearvr-osmc: pip install bleak failed, will retry when the service starts"
 	systemctl daemon-reload
 	systemctl enable gearvr-osmc.service >/dev/null 2>&1
-	systemctl restart gearvr-osmc.service >/dev/null 2>&1
+	systemctl restart --no-block gearvr-osmc.service >/dev/null 2>&1
 fi
 exit 0

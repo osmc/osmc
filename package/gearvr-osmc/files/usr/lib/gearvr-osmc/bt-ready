@@ -1,0 +1,11 @@
+#!/bin/sh
+# Power the Bluetooth adapter on and make it pairable, even if Bluetooth was
+# never switched on in MyOSMC, so the controller can pair on first boot.
+connmanctl enable bluetooth >/dev/null 2>&1
+for i in $(seq 15); do
+	bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && break
+	bluetoothctl power on >/dev/null 2>&1
+	sleep 2
+done
+bluetoothctl pairable on >/dev/null 2>&1
+exit 0
