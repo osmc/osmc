@@ -1,0 +1,12 @@
+Origin: OSMC
+Package: ota-update-osmc
+Version: 1.0.0
+Section: admin
+Essential: No
+Depends: python3, apt, systemd
+Architecture: all
+Priority: optional
+Maintainer: Guy207 <lazizmuradov@gmail.com>
+Description: Over-the-air updates from GitHub releases
+ Checks the GitHub repository configured in /etc/osmc-ota.conf for a new
+ release every few hours and installs the .deb packages it contains.

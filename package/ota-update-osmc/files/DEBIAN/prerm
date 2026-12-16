@@ -1,0 +1,6 @@
+#!/bin/bash
+
+if [ "$1" = "remove" ]; then
+	systemctl disable --now osmc-ota-update.timer >/dev/null 2>&1
+fi
+exit 0

@@ -1,0 +1,26 @@
+name: OTA release
+
+on:
+  push:
+    branches: [master]
+    paths: ['package/**', '.github/**']
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build OTA packages
+        run: bash .github/scripts/ota-build.sh out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="ota-$(date -u +%Y%m%d)-${{ github.run_number }}"
+          gh release create "$tag" out/* --title "$tag" --notes "Automatic OTA build of ${GITHUB_SHA::7}" --latest

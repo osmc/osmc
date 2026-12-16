@@ -1,0 +1,8 @@
+[Unit]
+Description=Install OTA packages from GitHub releases
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/osmc-ota-update

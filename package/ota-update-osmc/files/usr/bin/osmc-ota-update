@@ -1,0 +1,97 @@
+#!/usr/bin/python3
+"""Install the .deb packages from the latest GitHub release of the configured repo."""
+import hashlib, json, os, subprocess, sys, tempfile, urllib.request
+
+CONF = "/etc/osmc-ota.conf"
+STAMP = "/var/lib/osmc-ota/installed-tag"
+SELF = "ota-update-osmc.deb"
+
+
+def conf():
+    c = {"REPO": "Guy207/osmc", "APT_UPGRADE": "0", "TOKEN": ""}
+    try:
+        for line in open(CONF):
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                c[k.strip()] = v.strip().strip('"')
+    except OSError:
+        pass
+    return c
+
+
+def fetch(url, token, accept="application/octet-stream"):
+    req = urllib.request.Request(url, headers={"User-Agent": "osmc-ota", "Accept": accept})
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def notify(msg):
+    subprocess.call(["kodi-send", "--action=Notification(OTA update,%s,8000)" % msg],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def install(paths, env):
+    return subprocess.call(["apt-get", "install", "-y", "-q", "--allow-downgrades",
+                            "-o", "Dpkg::Options::=--force-confold"] + paths, env=env) == 0
+
+
+def main():
+    c = conf()
+    force = "--force" in sys.argv
+    rel = json.loads(fetch("https://api.github.com/repos/%s/releases/latest" % c["REPO"],
+                           c["TOKEN"], "application/vnd.github+json"))
+    tag = rel["tag_name"]
+    try:
+        current = open(STAMP).read().strip()
+    except OSError:
+        current = ""
+    if tag == current and not force:
+        print("Up to date (%s)" % tag)
+        return 0
+    assets = {a["name"]: a["url"] for a in rel.get("assets", [])}
+    debs = [n for n in assets if n.endswith(".deb")]
+    if not debs or "SHA256SUMS" not in assets:
+        print("Release %s has no packages or checksums" % tag)
+        return 1
+    sums = {}
+    for line in fetch(assets["SHA256SUMS"], c["TOKEN"]).decode().splitlines():
+        h, _, name = line.partition("  ")
+        sums[name.strip()] = h
+    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for name in debs:
+            data = fetch(assets[name], c["TOKEN"])
+            if hashlib.sha256(data).hexdigest() != sums.get(name):
+                print("Checksum mismatch for %s, aborting" % name)
+                return 1
+            path = os.path.join(tmp, name)
+            open(path, "wb").write(data)
+            paths.append(path)
+        os.chmod(tmp, 0o755)
+        subprocess.call(["apt-get", "update", "-q"], env=env)
+        # the updater first, so a broken package can never block its own fix
+        own = [p for p in paths if os.path.basename(p) == SELF]
+        rest = [p for p in paths if p not in own]
+        failed = [os.path.basename(p) for p in own if not install([p], env)]
+        if rest and not install(rest, env):
+            failed += [os.path.basename(p) for p in rest if not install([p], env)]
+    if failed:
+        # no stamp: the next run retries
+        notify("Update %s failed: %s" % (tag, ", ".join(failed)))
+        print("Failed: %s" % ", ".join(failed))
+        return 1
+    if c["APT_UPGRADE"] == "1":
+        subprocess.call(["apt-get", "dist-upgrade", "-y", "-q",
+                         "-o", "Dpkg::Options::=--force-confold"], env=env)
+    os.makedirs(os.path.dirname(STAMP), exist_ok=True)
+    open(STAMP, "w").write(tag + "\n")
+    notify("Installed %s" % tag)
+    print("Installed %s" % tag)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

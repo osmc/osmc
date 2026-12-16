@@ -1,0 +1,11 @@
+[Unit]
+Description=Check GitHub for OTA updates
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=6h
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
