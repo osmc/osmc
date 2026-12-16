@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+"""Show or set the picture edges (KMS margins) on the kernel command line.
+
+  osmc-display-edges             print "left right top bottom" in pixels
+  osmc-display-edges L R T B     set them (0 removes an edge); applies after a reboot
+
+OSMC drives the Pi display with full KMS (vc4-kms-v3d), which ignores the
+firmware overscan_* settings in config.txt. Margins go on the connector's
+video= argument instead, e.g. video=HDMI-A-1:margin_left=24,margin_right=24.
+Other video= options (a forced mode, rotation) are kept.
+"""
+import os, shutil, sys
+
+CMDLINE = "/boot/cmdline.txt"
+EDGES = ("left", "right", "top", "bottom")
+MAX = 500
+
+
+def connector():
+    try:
+        for line in open("/etc/display-osmc.conf"):
+            if line.startswith("CONNECTOR="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return "HDMI-A-1"
+
+
+def main(args):
+    prefix = "video=%s:" % connector()
+    tokens = open(CMDLINE).read().split()
+    index = next((i for i, t in enumerate(tokens) if t.startswith(prefix)), None)
+    opts = tokens[index][len(prefix):].split(",") if index is not None else []
+    current = dict.fromkeys(EDGES, 0)
+    for opt in opts:
+        name, _, value = opt.partition("=")
+        if name.startswith("margin_") and name[7:] in current and value.isdigit():
+            current[name[7:]] = int(value)
+    if not args:
+        print(" ".join(str(current[e]) for e in EDGES))
+        return 0
+    if len(args) != 4 or not all(a.isdigit() and int(a) <= MAX for a in args):
+        sys.stderr.write("usage: osmc-display-edges LEFT RIGHT TOP BOTTOM (0-%d pixels)\n" % MAX)
+        return 2
+    keep = [o for o in opts if o and not o.startswith("margin_")]
+    margins = ["margin_%s=%d" % (e, int(v)) for e, v in zip(EDGES, args) if int(v)]
+    token = prefix + ",".join(keep + margins) if keep or margins else None
+    if index is None:
+        if token:
+            tokens.append(token)
+    elif token:
+        tokens[index] = token
+    else:
+        del tokens[index]
+    shutil.copy2(CMDLINE, CMDLINE + ".bak")
+    with open(CMDLINE + ".new", "w") as f:
+        f.write(" ".join(tokens) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(CMDLINE + ".new", CMDLINE)
+    print("Saved; restart to apply. Previous command line: %s.bak" % CMDLINE)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
