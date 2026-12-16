@@ -1,0 +1,8 @@
+#!/bin/bash
+
+if [ "$1" = "configure" ]; then
+	systemctl daemon-reload
+	systemctl enable iptv-osmc-setup.service >/dev/null 2>&1
+	systemctl restart --no-block iptv-osmc-setup.service >/dev/null 2>&1
+fi
+exit 0
