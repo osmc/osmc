@@ -1,0 +1,11 @@
+[Unit]
+Description=Enable the Display Edges add-on in Kodi
+After=mediacenter.service
+
+[Service]
+Type=oneshot
+User=osmc
+ExecStart=/usr/bin/python3 -c "import json,socket,time\nfor _ in range(60):\n    try:\n        s = socket.create_connection(('127.0.0.1', 9090), timeout=10); break\n    except OSError: time.sleep(5)\ns.sendall(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Addons.SetAddonEnabled', 'params': {'addonid': 'script.display-edges', 'enabled': True}}).encode()); s.recv(4096)"
+
+[Install]
+WantedBy=multi-user.target
