@@ -1,0 +1,29 @@
+name: Build OSMC Image
+
+on:
+  workflow_dispatch: # Lets you trigger the build manually from the Actions tab
+  push:
+    branches: [ main ]
+
+jobs:
+  build-image:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git debootstrap curl parted kpartx dosfstools e2fsprogs
+
+      - name: Build OSMC SD Card Image
+        run: |
+          cd installer/target
+          make rbp2
+
+      - name: Upload SD Card Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: osmc-rbp2-image
+          path: installer/target/*.img.gz
