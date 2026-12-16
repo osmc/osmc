@@ -21,6 +21,7 @@ CMD_SENSOR, CMD_KEEP_ALIVE, CMD_VR_MODE = b"\x01\x00", b"\x04\x00", b"\x08\x00"
 STATE = "/var/lib/gearvr-osmc/address"
 AIRMOUSE = "/run/gearvr-osmc/airmouse"
 GYRO_SCALE = 0.017453292 / 14.285  # raw -> rad/s
+IDLE_WAIT = 60  # seconds between scans when no controller is around (Wi-Fi shares the radio)
 
 BUTTONS = [  # bit in byte 58 -> (Kodi key, air-mouse key)
     (0, E.KEY_ENTER, E.BTN_LEFT),      # trigger
@@ -130,6 +131,7 @@ async def find():
 async def run(mapper):
     addr = await find()
     if not addr:
+        await asyncio.sleep(IDLE_WAIT)
         return
     async with BleakClient(addr, timeout=20) as client:
         try:
@@ -164,7 +166,8 @@ async def main():
         for code in list(mapper.held):
             mapper.key(code, False)
         mapper.ui.syn()
-        await asyncio.sleep(3)
+        # a sleeping controller refuses connections: retry gently
+        await asyncio.sleep(3 if failures == 0 else IDLE_WAIT // 4)
 
 
 if __name__ == "__main__":
