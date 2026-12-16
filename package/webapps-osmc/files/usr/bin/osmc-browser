@@ -1,0 +1,5 @@
+#!/bin/bash
+# Hand the screen from Kodi to a kiosk browser: osmc-browser URL
+[ -n "$1" ] || { echo "usage: osmc-browser URL" >&2; exit 1; }
+printf 'URL=%s\n' "$1" > /run/osmc-browser.env
+systemctl start --no-block osmc-browser.service

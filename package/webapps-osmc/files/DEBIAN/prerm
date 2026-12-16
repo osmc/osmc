@@ -1,0 +1,7 @@
+#!/bin/bash
+
+if [ "$1" = "remove" ]; then
+	systemctl disable webapps-osmc-setup.service >/dev/null 2>&1
+	systemctl stop osmc-browser.service >/dev/null 2>&1
+fi
+exit 0

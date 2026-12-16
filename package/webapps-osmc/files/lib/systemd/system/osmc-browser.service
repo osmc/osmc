@@ -1,0 +1,13 @@
+[Unit]
+Description=Kiosk browser (replaces Kodi while running)
+Conflicts=mediacenter.service
+After=mediacenter.service systemd-user-sessions.service
+
+[Service]
+User=osmc
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+EnvironmentFile=/run/osmc-browser.env
+ExecStart=/usr/bin/python3 /usr/lib/webapps-osmc/kiosk.py
+ExecStopPost=+/bin/systemctl start --no-block mediacenter.service

@@ -1,0 +1,9 @@
+#!/bin/bash
+
+if [ "$1" = "configure" ]; then
+	chmod 0440 /etc/sudoers.d/webapps-osmc
+	systemctl daemon-reload
+	systemctl enable webapps-osmc-setup.service >/dev/null 2>&1
+	systemctl restart --no-block webapps-osmc-setup.service >/dev/null 2>&1
+fi
+exit 0
