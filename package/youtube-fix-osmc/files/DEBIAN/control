@@ -1,0 +1,13 @@
+Origin: OSMC
+Package: youtube-fix-osmc
+Version: 1.0.0
+Section: video
+Essential: No
+Depends: python3, kodi
+Architecture: all
+Priority: optional
+Maintainer: Guy207 <lazizmuradov@gmail.com>
+Description: Fix for a crash in the Kodi YouTube add-on
+ Patches plugin.video.youtube 7.4.x so searches and list pages no longer end
+ in "'bool' object has no attribute 'startswith'" when Kodi has no container
+ ID stored for the add-on. Re-applies itself after every add-on update.

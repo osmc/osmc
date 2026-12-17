@@ -1,0 +1,9 @@
+#!/bin/bash
+
+if [ "$1" = "configure" ]; then
+	systemctl daemon-reload
+	systemctl enable youtube-fix-osmc.service youtube-fix-osmc.path >/dev/null 2>&1
+	systemctl start youtube-fix-osmc.path >/dev/null 2>&1
+	systemctl restart --no-block youtube-fix-osmc.service >/dev/null 2>&1
+fi
+exit 0

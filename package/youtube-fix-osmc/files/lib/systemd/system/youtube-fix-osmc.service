@@ -1,0 +1,11 @@
+[Unit]
+Description=Patch the Kodi YouTube add-on's empty-container crash
+After=mediacenter.service
+
+[Service]
+Type=oneshot
+User=osmc
+ExecStart=/usr/bin/python3 /usr/lib/youtube-fix-osmc/patch.py
+
+[Install]
+WantedBy=multi-user.target

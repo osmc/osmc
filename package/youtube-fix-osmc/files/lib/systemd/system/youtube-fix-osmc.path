@@ -1,0 +1,9 @@
+[Unit]
+Description=Re-patch the Kodi YouTube add-on after it updates
+
+[Path]
+PathChanged=/home/osmc/.kodi/addons/plugin.video.youtube/addon.xml
+Unit=youtube-fix-osmc.service
+
+[Install]
+WantedBy=multi-user.target

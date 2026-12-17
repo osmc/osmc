@@ -1,0 +1,8 @@
+#!/bin/bash
+
+if [ "$1" = "remove" ]; then
+	systemctl disable --now youtube-fix-osmc.path >/dev/null 2>&1
+	systemctl disable youtube-fix-osmc.service >/dev/null 2>&1
+	runuser -u osmc -- /usr/bin/python3 /usr/lib/youtube-fix-osmc/patch.py --revert >/dev/null 2>&1
+fi
+exit 0
