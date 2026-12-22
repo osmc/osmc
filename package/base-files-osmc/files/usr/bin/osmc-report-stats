@@ -82,7 +82,12 @@ ADDON_COUNT=$(addon_count)
 
 ENDPOINT_URL="https://stats.osmc.tv"
 
-curl -s -S --max-time 30 -X POST \
+# The vendor that supplied the device, if any
+[ -e /etc/osmc/prefs.d/vendor_preferences ] && . /etc/osmc/prefs.d/vendor_preferences
+
+send_report ()
+{
+   curl -s -S --max-time 30 -X POST \
         -F "OSMC_VERSION=$OSMC_VERSION" \
         -F "OSMC_DEV=$OSMC_DEV" \
         -F "OSMC_DEV_SUBDEVICE=$OSMC_DEV_SUBDEVICE" \
@@ -95,4 +100,10 @@ curl -s -S --max-time 30 -X POST \
         --form-string "DISPLAY_EDID=$DISPLAY_EDID" \
         --form-string "STAGING_ENABLED=$STAGING_ENABLED" \
         --form-string "ADDON_COUNT=$ADDON_COUNT" \
-$ENDPOINT_URL >/dev/null
+        --form-string "VENDOR=$OSMC_VENDOR" \
+        "$1" >/dev/null
+}
+
+# OSMC's report goes last, so that its result is the script's
+[ -n "$VENDOR_STATS_REPORT_URL" ] && send_report "$VENDOR_STATS_REPORT_URL"
+send_report "$ENDPOINT_URL"
